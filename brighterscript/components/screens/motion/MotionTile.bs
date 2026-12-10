@@ -1,0 +1,39 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.background = m.top.findNode("background")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.titleLabel.font = Theme.font(28, true)
+    m.titleLabel.color = m.colors.text
+    m.captionLabel = m.top.findNode("captionLabel")
+    m.captionLabel.font = Theme.font(24)
+    m.captionLabel.color = m.colors.textMuted
+    Ui.round(m.top.findNode("stage"), 18)
+    m.restingEffect = Ui.round(m.background, 24).effect
+    ' bs:disable-next-line: 1128
+    m.focusedEffect = CreateObject("roSGNode", "Effect")
+    if m.focusedEffect <> invalid
+        m.focusedEffect.borderRadius = 24
+        m.focusedEffect.borderWidth = 4
+        m.focusedEffect.borderColor = m.colors.pokeYellow
+    end if
+    paint()
+end sub
+
+sub onText()
+    m.titleLabel.text = m.top.title
+    m.captionLabel.text = m.top.caption
+end sub
+
+sub paint()
+    if m.top.focused
+        m.background.color = m.colors.surfaceRaised
+        m.titleLabel.color = m.colors.pokeYellow
+        if m.focusedEffect <> invalid then m.background.effect = m.focusedEffect
+    else
+        m.background.color = m.colors.surface
+        m.titleLabel.color = m.colors.text
+        if m.restingEffect <> invalid then m.background.effect = m.restingEffect
+    end if
+end sub
