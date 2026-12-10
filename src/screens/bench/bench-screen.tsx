@@ -1,5 +1,6 @@
 import { RootFocusBoundary, useFocusActions } from "@roku-sdk/navigation";
 import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { createSignal, For, onMount } from "@roku-sdk/solid";
 
 import { PillButton } from "../../components/pill-button";
@@ -12,7 +13,6 @@ import { screenDescriptor } from "../../lib/screen";
 import { readJson, writeJson } from "../../lib/store";
 import { colors, formatMs } from "../../lib/theme";
 
-declare const __DEV__: boolean;
 
 const descriptor = screenDescriptor("TsBenchScreen");
 type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
@@ -29,9 +29,18 @@ const NETWORK_REQUESTS = 10;
 const ROW_HEIGHT = 80;
 const FRAME_MS = 50;
 const PROBE_TIMEOUT_MS = 10000;
-// `rk dev` sideloads plain JavaScript and sets __DEV__; only a production build is precompiled
-// to Hermes bytecode, so timings from a development build are pessimistic.
+// A sideloaded build is JavaScript. `rk dev` adds __DEV__ and the development wrappers;
+// --optimize-on-device asks the device to run the Hermes optimizer at launch; only a store
+// install runs the bytecode Roku compiles at publishing. Timings depend on which one this is.
 const DEV_BUILD = typeof __DEV__ !== "undefined" && __DEV__;
+
+function buildFlavor(): string {
+    if (DEV_BUILD) return "rk dev build: unoptimised JavaScript, so timings are pessimistic";
+    const app = getAppInfo();
+    if (app !== null && !app.isDev) return "store build: Hermes bytecode compiled at publishing";
+    if (app?.getManifestValue("enable_hermes_optimization") === "1") return "sideloaded release build, Hermes optimizer on";
+    return "sideloaded release build: minified JavaScript, optimizer off";
+}
 
 interface Benchmark {
     key: string;
@@ -361,11 +370,7 @@ function BenchContent(props: { outputs: Outputs }) {
         <group>
             <ScreenHeader
                 title="Benchmarks"
-                subtitle={
-                    DEV_BUILD
-                        ? "performance.now()  ·  rk dev build: unoptimised JavaScript, not Hermes bytecode, so timings are pessimistic"
-                        : "performance.now()  ·  production build, precompiled to Hermes bytecode"
-                }
+                subtitle={`performance.now()  ·  ${buildFlavor()}`}
                 metrics={total() > 0 ? `last Run all ${formatMs(total())}` : "Run all has not run yet"}
             />
             <For each={["Run all", ...BENCHMARKS.map(benchmark => benchmark.title)]}>
