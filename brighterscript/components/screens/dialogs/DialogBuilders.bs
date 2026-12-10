@@ -1,0 +1,133 @@
+' The dialogs BsDialogsScreen opens, built from nodes. Part of the same component.
+
+function dialogKinds() as object
+    return [
+        {
+            id: "message", label: "Message", artId: PIKACHU, backOutcome: "You pressed Back.",
+            about: "A native message dialog with a title, a paragraph and one OK button. Back closes it too."
+        },
+        {
+            id: "confirm", label: "Confirm", artId: PIKACHU, backOutcome: "You backed out. Pikachu stays on your team.",
+            about: "Two buttons and a decision. The result tells a button press apart from Back."
+        },
+        {
+            id: "keyboard", label: "Keyboard", artId: PIKACHU, backOutcome: "You backed out. No nickname saved.",
+            about: "A native keyboard dialog. What you typed is read back when you press Save."
+        },
+        {
+            id: "pin", label: "PIN pad", artId: 0, backOutcome: "You backed out. The door stays locked.",
+            about: "A four-digit PIN pad. 1234 opens the door; anything else shows Wrong PIN and lets you try again."
+        },
+        {
+            id: "progress", label: "Progress", artId: 0, backOutcome: "You backed out while the requests were still running.",
+            about: "A progress dialog that stays up while 10 Pokémon load in parallel, then closes itself."
+        },
+        {
+            id: "starter", label: "Choose your starter", artId: 0, backOutcome: "You backed out. No starter chosen.",
+            about: "A dialog composed from parts: a title, three action cards in an item group, a side card with artwork, and two buttons."
+        },
+        {
+            id: "overlay", label: "Custom overlay", artId: 113, backOutcome: "You pressed Back. The overlay closed and the key went no further.",
+            about: "Not a native dialog: a scrim, a rounded panel and two buttons drawn by the screen. It holds focus until you choose or press Back."
+        },
+        {
+            id: "toast", label: "Toast", artId: PIKACHU, backOutcome: "",
+            about: "A short message drawn by the host scene, not by this screen. There is nothing to dismiss."
+        }
+    ]
+end function
+
+function buildMessageDialog() as object
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "A wild Pikachu appeared!"
+    dialog.message = ["Pikachu stores electricity in the pouches on its cheeks. When it is angry, it lets it all out at once."]
+    dialog.buttons = ["OK"]
+    dialog.observeFieldScoped("buttonSelected", "onMessageButton")
+    return dialog
+end function
+
+function buildConfirmDialog() as object
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Release Pikachu?"
+    dialog.message = ["Pikachu will go back to the wild. This cannot be undone."]
+    dialog.buttons = ["Keep", "Release"]
+    dialog.observeFieldScoped("buttonSelected", "onConfirmButton")
+    return dialog
+end function
+
+function buildKeyboardDialog() as object
+    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+    dialog.title = "Nickname your Pokémon"
+    dialog.message = ["What should Pikachu be called?"]
+    dialog.buttons = ["Save", "Cancel"]
+    dialog.observeFieldScoped("buttonSelected", "onKeyboardButton")
+    return dialog
+end function
+
+function buildPinDialog() as object
+    m.pinAttempts = 0
+    dialog = CreateObject("roSGNode", "StandardPinPadDialog")
+    dialog.title = "Pokémon Center PIN"
+    dialog.message = ["Enter the four-digit PIN. (It is 1234.)"]
+    dialog.buttons = ["OK", "Cancel"]
+    dialog.observeFieldScoped("buttonSelected", "onPinButton")
+    return dialog
+end function
+
+function buildProgressDialog() as object
+    dialog = CreateObject("roSGNode", "StandardProgressDialog")
+    dialog.title = "Filling your Pokédex"
+    dialog.message = `Catching ${PROGRESS_COUNT} Pokémon…`
+    return dialog
+end function
+
+function buildStarterDialog() as object
+    titleArea = CreateObject("roSGNode", "StdDlgTitleArea")
+    titleArea.primaryTitle = "Choose your starter"
+
+    intro = CreateObject("roSGNode", "StdDlgTextItem")
+    intro.text = "Professor Oak has three Pokémon. Which one comes with you?"
+    m.starterGroup = CreateObject("roSGNode", "StdDlgItemGroup")
+    for i = 0 to m.starters.Count() - 1
+        starter = m.starters[i]
+        ' A StdDlgTextItem inside an action card draws nothing on Roku OS 16; a SimpleLabel does.
+        cardText = CreateObject("roSGNode", "SimpleLabel")
+        cardText.fontUri = "font:SystemFontFile"
+        cardText.fontSize = 30
+        cardText.color = m.colors.text
+        cardText.text = `${starter.name}  ·  ${starter.type}`
+        card = CreateObject("roSGNode", "StdDlgActionCardItem")
+        card.iconType = "radiobutton"
+        card.iconStatus = i = 0
+        card.appendChild(cardText)
+        m.starterGroup.appendChild(card)
+    end for
+    m.starterGroup.selectedIndex = 0
+    m.starterGroup.observeFieldScoped("selectedIndex", "onStarterPicked")
+    content = CreateObject("roSGNode", "StdDlgContentArea")
+    content.appendChildren([intro, m.starterGroup])
+
+    m.starterArt = CreateObject("roSGNode", "Poster")
+    m.starterArt.translation = [20, 20]
+    m.starterArt.width = 280
+    m.starterArt.height = 280
+    m.starterArt.loadWidth = 280
+    m.starterArt.loadHeight = 280
+    m.starterArt.loadDisplayMode = "scaleToFit"
+    m.starterArt.uri = Poke.artworkUrl(m.starters[0].id)
+    sideCard = CreateObject("roSGNode", "StdDlgSideCardArea")
+    sideCard.width = 320
+    sideCard.appendChild(m.starterArt)
+
+    buttonArea = CreateObject("roSGNode", "StdDlgButtonArea")
+    for each text in ["Cancel", "Choose"]
+        button = CreateObject("roSGNode", "StdDlgButton")
+        button.text = text
+        buttonArea.appendChild(button)
+    end for
+
+    dialog = CreateObject("roSGNode", "StandardDialog")
+    dialog.appendChildren([titleArea, content, sideCard, buttonArea])
+    dialog.observeFieldScoped("buttonSelected", "onStarterButton")
+    return dialog
+end function

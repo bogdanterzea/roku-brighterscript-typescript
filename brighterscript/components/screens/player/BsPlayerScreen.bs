@@ -1,5 +1,6 @@
 import "pkg:/source/shared/Store.bs"
 import "pkg:/source/shared/Ui.bs"
+import "pkg:/components/screens/player/PlayerOverlay.bs"
 
 ' The only resource in the app that does not come from PokeAPI, which has no video.
 const STREAM_URL = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
@@ -58,80 +59,6 @@ sub init()
     focusOn(m.top)
     saved = Store.resumePosition(RESUME_KEY)
     if saved > RESUME_THRESHOLD then showResumePrompt(saved) else startPlayback(0)
-end sub
-
-sub styleNodes()
-    shade(m.top.findNode("topShade"), ["0x080A18F2", "0x080A1800"])
-    shade(m.top.findNode("bottomShade"), ["0x080A1800", "0x080A18F2"])
-    m.stateLabel.font = Theme.font(28, true)
-    m.stateLabel.color = m.colors.text
-    m.elapsedLabel.font = Theme.font(24)
-    m.elapsedLabel.color = m.colors.text
-    m.durationLabel.font = Theme.font(24)
-    m.durationLabel.color = m.colors.textMuted
-    m.fill.color = m.colors.pokeYellow
-    Ui.round(m.stateDot, 8)
-    Ui.round(m.top.findNode("track"), 5)
-    Ui.round(m.fill, 5)
-    Ui.round(m.knob, 14)
-
-    Ui.round(m.top.findNode("promptBackground"), 32, 2, m.colors.stroke)
-    m.top.findNode("promptBackground").color = m.colors.surface
-    section = m.top.findNode("promptSection")
-    section.font = Theme.font(22, true)
-    section.color = m.colors.pokeYellow
-    title = m.top.findNode("promptTitle")
-    title.font = Theme.font(34, true)
-    title.color = m.colors.text
-    caption = m.top.findNode("promptCaption")
-    caption.font = Theme.font(24)
-    caption.color = m.colors.textMuted
-    m.resumeButton.accent = m.colors.brighterscript
-    m.restartButton.accent = m.colors.brighterscript
-    m.restartButton.text = "Start over"
-end sub
-
-' A top-to-bottom scrim keeps the overlay readable over a bright frame without boxing the video in.
-' The gradient is drawn over the node's own colour, so the node turns transparent once the Effect
-' exists; without one it keeps its flat translucent fill. Angle 0 runs bottom to top, 90 left to right.
-sub shade(node as object, gradient as object)
-    ' bs:disable-next-line: 1128
-    effect = CreateObject("roSGNode", "Effect")
-    if effect = invalid then return
-    effect.gradientStyle = "linear"
-    effect.gradientColors = gradient
-    effect.gradientAngle = 180
-    node.effect = effect
-    node.color = "0x080A1800"
-end sub
-
-sub buildHints()
-    hints = m.top.findNode("hints")
-    for each hint in [
-        { key: "OK", label: "Play or pause", x: 0, keyWidth: 64 },
-        { key: "LEFT / RIGHT", label: "Seek 10 s", x: 272, keyWidth: 168 },
-        { key: "REW / FWD", label: "Seek 30 s", x: 598, keyWidth: 136 },
-        { key: "BACK", label: "Leave", x: 892, keyWidth: 88 }
-    ]
-        chip = hints.createChild("Rectangle")
-        chip.translation = [hint.x, 0]
-        chip.width = hint.keyWidth
-        chip.height = 40
-        chip.color = "0xFFFFFF26"
-        Ui.round(chip, 10)
-        keyLabel = Ui.label(hint.key, 20, m.colors.text, true)
-        keyLabel.translation = [hint.x, 0]
-        keyLabel.width = hint.keyWidth
-        keyLabel.height = 40
-        keyLabel.horizAlign = "center"
-        keyLabel.vertAlign = "center"
-        hints.appendChild(keyLabel)
-        caption = Ui.label(hint.label, 24, m.colors.textMuted)
-        caption.translation = [hint.x + hint.keyWidth + 12, 0]
-        caption.height = 40
-        caption.vertAlign = "center"
-        hints.appendChild(caption)
-    end for
 end sub
 
 sub showResumePrompt(seconds as integer)
@@ -245,82 +172,10 @@ sub onSegment()
     showMetrics()
 end sub
 
-sub showMetrics()
-    parts = []
-    if m.firstFrameMs >= 0 then parts.Push("first frame in " + Ui.formatMs(m.firstFrameMs))
-    if m.resolution <> "" then parts.Push(m.resolution)
-    if m.bitrate > 0 then parts.Push(Ui.oneDecimal(m.bitrate / 1000000.0) + " Mbps")
-    m.header.metrics = parts.Join("  ·  ")
-end sub
-
 function shownPosition() as float
     if m.seekTarget >= 0 then return m.seekTarget
     return m.position
 end function
-
-sub paintProgress()
-    position = shownPosition()
-    fraction = 0
-    if m.duration > 0 then fraction = position / m.duration
-    if fraction > 1 then fraction = 1
-    m.fill.width = TRACK_WIDTH * fraction
-    m.knob.translation = [TRACK_X + TRACK_WIDTH * fraction - 14, 871]
-    m.elapsedLabel.text = formatClock(position)
-    if m.duration > 0 then m.durationLabel.text = formatClock(m.duration) else m.durationLabel.text = "-:--"
-end sub
-
-sub paintState()
-    state = m.video.state
-    text = "Starting"
-    color = m.colors.textMuted
-    if m.seekTarget >= 0
-        text = "Seeking to " + formatClock(m.seekTarget)
-        color = m.colors.pokeYellow
-    else if state = "playing"
-        text = "Playing"
-        color = m.colors.success
-    else if state = "paused"
-        text = "Paused"
-        color = m.colors.pokeYellow
-    else if state = "buffering"
-        text = "Buffering"
-    else if state = "finished"
-        text = "Finished  ·  OK plays it again"
-        color = m.colors.textMuted
-    end if
-    m.stateLabel.text = text
-    m.stateDot.color = color
-end sub
-
-function formatClock(seconds as float) as string
-    whole = Int(seconds)
-    remainder = whole mod 60
-    if remainder < 10 then return `${whole \ 60}:0${remainder}`
-    return `${whole \ 60}:${remainder}`
-end function
-
-sub showOverlay()
-    revealOverlay()
-    m.hideTimer.control = "stop"
-    if m.mode = "playing" and m.video.state = "playing" then m.hideTimer.control = "start"
-end sub
-
-sub revealOverlay()
-    if m.overlayShown then return
-    m.overlayShown = true
-    fadeOverlay(1)
-end sub
-
-sub onHideTimer()
-    if m.mode <> "playing" or m.video.state <> "playing" or not m.overlayShown then return
-    m.overlayShown = false
-    fadeOverlay(0)
-end sub
-
-sub fadeOverlay(target as float)
-    m.overlayTween.keyValue = [m.overlay.opacity, target]
-    m.overlayFade.control = "start"
-end sub
 
 sub togglePause()
     state = m.video.state

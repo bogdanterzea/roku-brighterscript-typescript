@@ -2,6 +2,7 @@ import "pkg:/source/shared/Api.bs"
 import "pkg:/source/shared/Poke.bs"
 import "pkg:/source/shared/Store.bs"
 import "pkg:/source/shared/Ui.bs"
+import "pkg:/components/screens/bench/BenchWorkloads.bs"
 
 const NODE_COUNT = 500
 const JSON_OBJECTS = 2000
@@ -249,98 +250,6 @@ sub save()
 end sub
 
 ' ---- the workloads (src/screens/bench/bench-screen.tsx runs the same ones) ----
-
-function benchNodes() as integer
-    clock = CreateObject("roTimespan")
-    for i = 0 to NODE_COUNT - 1
-        rect = m.sandbox.createChild("Rectangle")
-        rect.width = 40
-        rect.height = 40
-        rect.color = "0x3BBEBEFF"
-        rect.translation = [(i mod 25) * 44, (i \ 25) * 44]
-    end for
-    m.sandbox.removeChildrenIndex(m.sandbox.getChildCount(), 0)
-    return clock.TotalMilliseconds()
-end function
-
-function benchJson() as object
-    clock = CreateObject("roTimespan")
-    pokemon = []
-    for i = 0 to JSON_OBJECTS - 1
-        pokemon.Push({
-            id: i,
-            name: "pokemon-" + i.ToStr(),
-            types: ["grass", "poison"],
-            height: i mod 20,
-            weight: i * 3,
-            legendary: i mod 50 = 0,
-            stats: [
-                { name: "hp", value: i mod 255 },
-                { name: "attack", value: (i * 7) mod 255 },
-                { name: "defense", value: (i * 11) mod 255 },
-                { name: "special-attack", value: (i * 13) mod 255 },
-                { name: "special-defense", value: (i * 17) mod 255 },
-                { name: "speed", value: (i * 19) mod 255 }
-            ]
-        })
-    end for
-    chars = 0
-    for round = 1 to JSON_ROUNDS
-        text = FormatJson(pokemon)
-        parsed = ParseJson(text)
-        if parsed <> invalid then chars = Len(text)
-    end for
-    return { ms: clock.TotalMilliseconds(), detail: `${chars} chars` }
-end function
-
-function benchSort() as integer
-    numbers = []
-    for i = 1 to SORT_NUMBERS
-        numbers.Push(Rnd(0))
-    end for
-    letters = "abcdefghijklmnopqrstuvwxyz"
-    words = []
-    for i = 1 to SORT_STRINGS
-        word = ""
-        for j = 1 to 8
-            word += Mid(letters, Rnd(26), 1)
-        end for
-        words.Push(word)
-    end for
-    clock = CreateObject("roTimespan")
-    numbers.Sort()
-    words.Sort()
-    return clock.TotalMilliseconds()
-end function
-
-function fibonacci(n as integer) as integer
-    if n < 2 then return n
-    return fibonacci(n - 1) + fibonacci(n - 2)
-end function
-
-function benchFib() as object
-    clock = CreateObject("roTimespan")
-    result = fibonacci(FIB_INPUT)
-    return { ms: clock.TotalMilliseconds(), detail: `= ${result}` }
-end function
-
-function benchStrings() as object
-    parts = ["pika", "chu", "bulba", "saur", "char", "mander", "squir", "tle", "eevee", "snorlax"]
-    clock = CreateObject("roTimespan")
-    text = ""
-    for i = 0 to STRING_APPENDS - 1
-        text = text + parts[i mod 10]
-    end for
-    return { ms: clock.TotalMilliseconds(), detail: `${Len(text)} chars` }
-end function
-
-function benchFields() as integer
-    clock = CreateObject("roTimespan")
-    for i = 1 to FIELD_WRITES
-        m.fieldTarget.width = i
-    end for
-    return clock.TotalMilliseconds()
-end function
 
 sub startNetwork()
     m.networkClock = CreateObject("roTimespan")
