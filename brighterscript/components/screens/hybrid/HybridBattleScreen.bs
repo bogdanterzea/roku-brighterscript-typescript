@@ -1,0 +1,214 @@
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const PING_ROUNDS = 20
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    m.left = m.top.findNode("leftFighter")
+    m.right = m.top.findNode("rightFighter")
+    m.log = m.top.findNode("log")
+    m.log.font = Theme.font(30, true)
+    m.log.color = m.colors.pokeYellow
+    versus = m.top.findNode("versus")
+    versus.font = Theme.font(72, true)
+    versus.color = m.colors.textFaint
+    m.autoTimer = m.top.findNode("autoTimer")
+    m.autoTimer.observeField("fire", "nextTurn")
+    m.pingTimer = m.top.findNode("pingTimer")
+    m.pingTimer.observeField("fire", "sendPing")
+
+    actions = m.top.findNode("actions")
+    m.buttons = [
+        addButton(actions, "Next turn", 520, 280),
+        addButton(actions, "Auto battle", 820, 280),
+        addButton(actions, "New match", 1120, 280)
+    ]
+    m.focusIndex = 0
+    m.buttons[0].focused = true
+    m.autoRunning = false
+
+    for each fighter in [m.left, m.right]
+        fighter.observeFieldScoped("ready", "onReady")
+        fighter.observeFieldScoped("attackDone", "onAttackDone")
+        fighter.observeFieldScoped("hp", "onHp")
+        fighter.observeFieldScoped("pong", "onPong")
+    end for
+    m.latency = { left: [], right: [] }
+    newMatch(25, 4)
+end sub
+
+function addButton(parent as object, text as string, x as integer, width as integer) as object
+    button = parent.createChild("LabButton")
+    button.translation = [x, 0]
+    button.buttonWidth = width
+    button.accent = m.colors.hybrid
+    button.text = text
+    return button
+end function
+
+sub newMatch(leftId as integer, rightId as integer)
+    stopAuto()
+    m.finished = false
+    m.busy = false
+    m.turn = 0
+    m.attackCount = 0
+    m.strikeCount = 0
+    m.readyCount = 0
+    m.log.text = "The fighters are getting ready…"
+    m.left.pokemonId = leftId
+    m.right.pokemonId = rightId
+end sub
+
+sub onReady(event as object)
+    if event.getData() = invalid then return
+    m.readyCount += 1
+    if m.readyCount < 2 then return
+    left = m.left.ready
+    right = m.right.ready
+    ' The faster Pokémon moves first, as in the games.
+    m.turn = 0
+    if right.speed > left.speed then m.turn = 1
+    m.log.text = `${left.title} (BrighterScript) vs ${right.title} (TypeScript)  ·  OK starts the fight`
+    startPings()
+end sub
+
+sub nextTurn()
+    if m.finished or m.busy or m.readyCount < 2 then return
+    m.busy = true
+    m.attackCount += 1
+    attacker().attack = m.attackCount
+end sub
+
+function attacker() as object
+    if m.turn = 0 then return m.left
+    return m.right
+end function
+
+function defender() as object
+    if m.turn = 0 then return m.right
+    return m.left
+end function
+
+sub onAttackDone(event as object)
+    if event.getData() <> m.attackCount then return
+    offense = attacker().ready
+    defense = defender().ready
+    amount = Int(offense.attack / defense.defense * 22 + Rnd(10))
+    if amount < 6 then amount = 6
+    m.strikeCount += 1
+    m.lastAmount = amount
+    defender().strike = { seq: m.strikeCount, amount: amount }
+end sub
+
+sub onHp(event as object)
+    if not m.busy then return
+    remaining = event.getData()
+    offense = attacker().ready
+    defense = defender().ready
+    if remaining <= 0
+        m.finished = true
+        stopAuto()
+        m.log.text = `${defense.title} fainted!  ${offense.title} wins for ${languageOf(attacker())}.`
+    else
+        m.log.text = `${offense.title} hits ${defense.title} for ${m.lastAmount}`
+        m.turn = 1 - m.turn
+    end if
+    m.busy = false
+end sub
+
+function languageOf(fighter as object) as string
+    if fighter.isSameNode(m.left) then return "BrighterScript"
+    return "TypeScript"
+end function
+
+' Field round trips: write `ping`, wait for the fighter to echo it on `pong`. The BrighterScript
+' fighter answers on the render thread; the TypeScript one answers from the Hermes thread.
+' The next ping goes out from a Timer: BsFighter echoes synchronously, and a write made inside
+' onPong that would fire onPong again is dropped by SceneGraph rather than re-entering it.
+sub startPings()
+    m.latency = { left: [], right: [] }
+    m.pingSide = "left"
+    sendPing()
+end sub
+
+sub sendPing()
+    m.pingClock = CreateObject("roTimespan")
+    fighter = m.left
+    if m.pingSide = "right" then fighter = m.right
+    fighter.ping = m.latency[m.pingSide].Count() + 1
+end sub
+
+sub onPong(event as object)
+    if m.pingClock = invalid then return
+    samples = m.latency[m.pingSide]
+    if event.getData() <> samples.Count() + 1 then return
+    samples.Push(m.pingClock.TotalMilliseconds())
+    if samples.Count() < PING_ROUNDS
+        m.pingTimer.control = "start"
+    else if m.pingSide = "left"
+        m.pingSide = "right"
+        m.pingTimer.control = "start"
+    else
+        m.pingClock = invalid
+        m.header.metrics = `Field round trip  ·  BrighterScript ${mean(m.latency.left)} ms  ·  TypeScript ${mean(m.latency.right)} ms  (mean of ${PING_ROUNDS})`
+    end if
+end sub
+
+' roTimespan counts whole milliseconds, so a mean of many round trips says more than a median.
+function mean(samples as object) as string
+    total = 0
+    for each sample in samples
+        total += sample
+    end for
+    return (Int(total * 10 / samples.Count()) / 10).ToStr()
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "left" and m.focusIndex > 0
+        moveFocus(m.focusIndex - 1)
+        return true
+    else if key = "right" and m.focusIndex < m.buttons.Count() - 1
+        moveFocus(m.focusIndex + 1)
+        return true
+    else if key = "OK"
+        activate(m.focusIndex)
+        return true
+    end if
+    return key = "up" or key = "down" or key = "left" or key = "right"
+end function
+
+sub moveFocus(index as integer)
+    m.buttons[m.focusIndex].focused = false
+    m.focusIndex = index
+    m.buttons[index].focused = true
+end sub
+
+sub activate(index as integer)
+    if index = 0
+        nextTurn()
+    else if index = 1
+        if m.autoRunning
+            stopAuto()
+        else
+            m.autoRunning = true
+            m.autoTimer.control = "start"
+            m.buttons[1].text = "Stop"
+            nextTurn()
+        end if
+    else
+        newMatch(Rnd(Poke.maxId()), Rnd(Poke.maxId()))
+    end if
+end sub
+
+sub stopAuto()
+    m.autoRunning = false
+    m.autoTimer.control = "stop"
+    m.buttons[1].text = "Auto battle"
+end sub
+
+sub onActiveChanged(active as boolean)
+    if not active then stopAuto()
+end sub

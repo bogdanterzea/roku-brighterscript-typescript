@@ -1,0 +1,126 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    for each id in ["deviceBackground", "appBackground"]
+        Ui.round(m.top.findNode(id), 28)
+    end for
+    for each id in ["deviceTitle", "appTitle"]
+        title = m.top.findNode(id)
+        title.font = Theme.font(22, true)
+        title.color = m.colors.pokeYellow
+    end for
+    m.checkButton = m.top.findNode("checkButton")
+    m.checkButton.accent = m.colors.brighterscript
+    m.checkButton.focused = true
+    m.checkResult = m.top.findNode("checkResult")
+    m.checkResult.font = Theme.font(28)
+    m.checkResult.color = m.colors.textMuted
+    m.memory = CreateObject("roAppMemoryMonitor")
+    m.refreshTimer = m.top.findNode("refreshTimer")
+    m.refreshTimer.observeField("fire", "showApp")
+    showDevice()
+    showApp()
+    checkApi()
+end sub
+
+sub onActiveChanged(active as boolean)
+    if active
+        m.refreshTimer.control = "start"
+        showApp()
+    else
+        m.refreshTimer.control = "stop"
+    end if
+end sub
+
+sub showDevice()
+    device = CreateObject("roDeviceInfo")
+    os = device.GetOSVersion()
+    limit = m.memory.GetChannelMemoryLimit()
+    showRows(m.top.findNode("deviceRows"), [
+        ["Model", `${device.GetModelDisplayName()} (${device.GetModel()})`],
+        ["Roku OS", `${os.major}.${os.minor}.${os.revision} build ${os.build}`],
+        ["Graphics", device.GetGraphicsPlatform()],
+        ["Video mode", device.GetVideoMode()],
+        ["Country / locale", `${device.GetUserCountryCode()} / ${device.GetCurrentLocale()}`],
+        ["Memory limit", `${Int(AsWhole(limit?.maxForegroundMemory) / 1024)} MB foreground`],
+        ["Connection", device.GetConnectionType()]
+    ])
+end sub
+
+sub showApp()
+    app = CreateObject("roAppInfo")
+    install = "From the store"
+    if app.IsDev() then install = "Sideloaded"
+    stats = m.global.api.stats
+    if stats = invalid then stats = {}
+    showRows(m.top.findNode("appRows"), [
+        ["Version", `${app.GetTitle()} ${app.GetVersion()}  ·  ${install}`],
+        ["This screen", "BrighterScript, on the render thread"],
+        ["Memory used", `${m.memory.GetMemoryLimitPercent()}% of the app's limit`],
+        ["Launch params", describeParams(m.global.launchArgs)],
+        ["API requests", `${AsWhole(stats.requests)} asked  ·  ${AsWhole(stats.network)} network  ·  ${AsWhole(stats.cacheHits)} cached  ·  ${AsWhole(stats.joined)} joined`],
+        ["API failures", AsWhole(stats.failures).ToStr()],
+        ["Data parsed", `${Int(AsWhole(stats.chars) / 1024)} KB of JSON`]
+    ])
+end sub
+
+' Roku adds a dozen launch parameters of its own; these are the ones this app defines.
+function describeParams(params as dynamic) as string
+    if params = invalid then params = {}
+    ours = []
+    for each key in ["contentId", "mediaType", "lang", "screen"]
+        if params.DoesExist(key) then ours.Push(`${key}=${AsText(params[key])}`)
+    end for
+    head = "no deep link"
+    if ours.Count() > 0 then head = ours.Join("  ·  ")
+    return `${head}  ·  +${params.Count() - ours.Count()} from Roku OS`
+end function
+
+sub showRows(container as object, rows as object)
+    container.removeChildrenIndex(container.getChildCount(), 0)
+    y = 0
+    for each row in rows
+        label = Ui.label(row[0], 24, m.colors.textMuted)
+        label.translation = [0, y]
+        label.width = 230
+        container.appendChild(label)
+        value = Ui.label(row[1], 26, m.colors.text)
+        value.translation = [240, y]
+        value.width = 520
+        value.wrap = true
+        value.maxLines = 2
+        container.appendChild(value)
+        y += 76
+    end for
+end sub
+
+sub checkApi()
+    m.checkResult.text = "Asking PokeAPI…"
+    m.checkClock = CreateObject("roTimespan")
+    ' A fresh offset each time keeps this a real network round trip instead of a cache hit.
+    Api.request(Poke.listUrl(Rnd(900), 1), "list", "onCheck")
+end sub
+
+sub onCheck(event as object)
+    response = event.getData()
+    if response.ok
+        m.checkResult.text = `PokeAPI answered in ${Ui.formatMs(response.networkMs)}  ·  parse ${Ui.formatMs(response.parseMs)}  ·  ${response.data.total} Pokémon`
+        m.header.metrics = `PokeAPI round trip ${Ui.formatMs(response.networkMs)}`
+    else
+        m.checkResult.text = "PokeAPI unreachable: " + response.error
+    end if
+    showApp()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "OK"
+        checkApi()
+        return true
+    end if
+    return key = "up" or key = "down" or key = "left" or key = "right"
+end function

@@ -1,18 +1,111 @@
 import { RootFocusBoundary, useFocusable } from "@roku-sdk/navigation";
 import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { createSignal, For, onMount } from "@roku-sdk/solid";
 
 import { ScreenHeader } from "../../components/screen-header";
+import { type StatusState, StatusPanel } from "../../components/status-panel";
 import { Text } from "../../components/text";
+import { clock, useAlive, useHost } from "../../lib/lifecycle";
+import { errorMessage, POKEDEX_SIZE, pokeApi, type PokemonSummary, urls } from "../../lib/poke";
 import { screenDescriptor } from "../../lib/screen";
-import { colors } from "../../lib/theme";
+import { colors, formatMs } from "../../lib/theme";
 
-// Placeholder until the feature is built; it keeps the component registered.
 const descriptor = screenDescriptor("TsMixedGridScreen");
-const placeholderId: object = {};
+type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
+type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
 
-function Placeholder() {
-    const { ref } = useFocusable({ focusId: placeholderId });
-    return <group ref={ref} />;
+const PAGE_SIZE = 60;
+const PREFETCH_DISTANCE = 18;
+const gridId: object = {};
+
+// TypeScript components cannot be the items of a native list: MarkupGrid instantiates its
+// itemComponentName itself, on the render thread. So this TypeScript screen owns the grid,
+// its data and its paging, and each cell is the BrighterScript PokemonCard compiled by bsc.
+function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
+    const host = useHost(props.outputs);
+    const alive = useAlive();
+    const sinceOpen = clock();
+    const { isFocused } = useFocusable({ focusId: gridId });
+    const [items, setItems] = createSignal<PokemonSummary[]>([]);
+    const [status, setStatus] = createSignal<StatusState>("loading");
+    const [errorText, setErrorText] = createSignal("");
+    const [metrics, setMetrics] = createSignal("");
+    let loading = false;
+    let firstPaintMs = -1;
+
+    const loadNextPage = async () => {
+        const offset = items().length;
+        if (loading || offset >= POKEDEX_SIZE) return;
+        loading = true;
+        try {
+            const { data, timing } = await pokeApi.list(offset, Math.min(PAGE_SIZE, POKEDEX_SIZE - offset));
+            if (!alive()) return;
+            setItems([...items(), ...data.items]);
+            if (firstPaintMs < 0) {
+                firstPaintMs = sinceOpen();
+                setStatus("hidden");
+            }
+            setMetrics(`${items().length} ContentNodes built in TypeScript  ·  first paint ${formatMs(firstPaintMs)}  ·  last page ${formatMs(timing.networkMs)}`);
+        } catch (error) {
+            if (!alive()) return;
+            if (items().length === 0) {
+                setErrorText(errorMessage(error));
+                setStatus("error");
+            } else {
+                host.toast(`Could not load more Pokémon: ${errorMessage(error)}`);
+            }
+        } finally {
+            loading = false;
+        }
+    };
+
+    onMount(() => void loadNextPage());
+
+    // <For> appends one child ContentNode per new item instead of rebuilding the whole tree,
+    // so the grid keeps its focus and scroll position while pages arrive.
+    const content = (
+        <contentNode>
+            <For each={items()}>
+                {item => <contentNode id={String(item.id)} title={item.title} shortDescriptionLine1={item.number} hdPosterUrl={urls.artwork(item.id)} />}
+            </For>
+        </contentNode>
+    );
+
+    return (
+        <group>
+            <ScreenHeader lang="hybrid" title="Mixed grid" subtitle="A TypeScript screen driving a native MarkupGrid whose cells are BrighterScript" metrics={metrics()} />
+            <markupGrid
+                onItemFocused={(index: number) => {
+                    if (index >= items().length - PREFETCH_DISTANCE) void loadNextPage();
+                }}
+                onItemSelected={(index: number) => {
+                    const item = items()[index];
+                    if (item !== undefined) host.open("TsDetailScreen", { id: item.id });
+                }}
+                translation={[109, 214]}
+                itemComponentName="PokemonCard"
+                numColumns={6}
+                numRows={3}
+                itemSize={[262, 256]}
+                itemSpacing={[26, 24]}
+                drawFocusFeedback={false}
+                vertFocusAnimationStyle="floatingFocus"
+                gainFocus={isFocused() && (props.inputs.isActive ?? false)}
+                content={content}
+            />
+            <StatusPanel
+                state={status()}
+                message={status() === "error" ? "The Pokédex did not load" : "Catching Pokémon…"}
+                detail={status() === "error" ? errorText() : ""}
+                translation={[0, 420]}
+                onRetry={() => {
+                    setStatus("loading");
+                    void loadNextPage();
+                }}
+            />
+            <Text text="Cells: brighterscript/components/widgets/PokemonCard  ·  data, paging and navigation: TypeScript" size={22} color={colors.textFaint} translation={[109, 1046]} />
+        </group>
+    );
 }
 
 const TsMixedGridScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
@@ -20,11 +113,9 @@ const TsMixedGridScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, 
         keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
         focusActive={inputs.focusActive ?? false}
         setHandledKeys={outputs.handledKeys}
-        initialFocus={placeholderId}
+        initialFocus={gridId}
     >
-        <ScreenHeader title="Mixed grid" subtitle="Not built yet" />
-        <Text text="This screen is still being built." size={32} color={colors.textMuted} translation={[96, 260]} />
-        <Placeholder />
+        <MixedGrid inputs={inputs} outputs={outputs} />
     </RootFocusBoundary>
 );
 

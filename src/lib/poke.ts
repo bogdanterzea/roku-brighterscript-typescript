@@ -234,6 +234,9 @@ const TIMEOUT_MS = 15000;
 const cache = new Map<string, unknown>();
 const inFlight = new Map<string, Promise<Loaded<unknown>>>();
 
+// The same counters the BrighterScript worker publishes on its `stats` field.
+export const apiStats = { requests: 0, network: 0, cacheHits: 0, joined: 0, failures: 0, chars: 0 };
+
 // A cancel rejects with a plain { name: "AbortError" } object, not an Error instance.
 export const isAbort = (error: unknown): boolean => (error as { name?: unknown } | null)?.name === "AbortError";
 
@@ -254,7 +257,9 @@ function remember(key: string, value: unknown): void {
 // that goes away simply ignores the result (see useAlive in ./lifecycle).
 async function load<T>(kind: string, url: string, shape: (json: unknown) => T): Promise<Loaded<T>> {
     const key = `${kind}|${url}`;
+    apiStats.requests++;
     if (cache.has(key)) {
+        apiStats.cacheHits++;
         const data = cache.get(key) as T;
         // Re-insert so the Map's insertion order doubles as the LRU order.
         cache.delete(key);
@@ -262,13 +267,21 @@ async function load<T>(kind: string, url: string, shape: (json: unknown) => T): 
         return { data, timing: { networkMs: 0, parseMs: 0, chars: 0, fromCache: true } };
     }
     const joined = inFlight.get(key) as Promise<Loaded<T>> | undefined;
-    if (joined !== undefined) return joined;
+    if (joined !== undefined) {
+        apiStats.joined++;
+        return joined;
+    }
+    apiStats.network++;
     const pending = fetchAndShape(url, shape);
     inFlight.set(key, pending);
     try {
         const loaded = await pending;
         remember(key, loaded.data);
+        apiStats.chars += loaded.timing.chars;
         return loaded;
+    } catch (error) {
+        apiStats.failures++;
+        throw error;
     } finally {
         inFlight.delete(key);
     }

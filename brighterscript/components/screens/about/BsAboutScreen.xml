@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsAboutScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" title="Device &amp; app" lang="bs" subtitle="roDeviceInfo, roAppInfo, roAppMemoryMonitor and the API worker's counters" />
+        <Group id="deviceCard" translation="[96, 214]">
+            <Rectangle id="deviceBackground" width="840" height="660" color="0x1A1F3DFF" />
+            <Label id="deviceTitle" translation="[44, 36]" text="THIS ROKU" />
+            <Group id="deviceRows" translation="[44, 92]" />
+        </Group>
+        <Group id="appCard" translation="[984, 214]">
+            <Rectangle id="appBackground" width="840" height="660" color="0x1A1F3DFF" />
+            <Label id="appTitle" translation="[44, 36]" text="THIS APP" />
+            <Group id="appRows" translation="[44, 92]" />
+        </Group>
+        <LabButton id="checkButton" translation="[96, 924]" buttonWidth="340" text="Check PokeAPI" />
+        <Label id="checkResult" translation="[470, 924]" height="64" vertAlign="center" width="1350" />
+        <Timer id="refreshTimer" duration="2" repeat="true" />
+    </children>
+</component>

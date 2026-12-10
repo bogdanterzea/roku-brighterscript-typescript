@@ -9,5 +9,6 @@
         <Poster id="backdrop" uri="pkg:/images/backdrop.jpg" width="1920" height="1080" />
         <Group id="screens" />
         <Toast id="toast" />
+        <Timer id="focusGuard" duration="0.25" />
     </children>
 </component>

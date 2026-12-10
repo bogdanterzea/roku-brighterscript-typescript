@@ -7,6 +7,7 @@ import TsDetailScreen from "./screens/detail/detail-screen";
 import TsDialogsScreen from "./screens/dialogs/dialogs-screen";
 import TsFavoritesScreen from "./screens/favorites/favorites-screen";
 import TsGridScreen from "./screens/grid/grid-screen";
+import TsFighter from "./screens/hybrid/ts-fighter";
 import TsListsScreen from "./screens/lists/lists-screen";
 import TsMixedGridScreen from "./screens/mixed-grid/mixed-grid-screen";
 import TsMotionScreen from "./screens/motion/motion-screen";
@@ -29,4 +30,5 @@ main(() => {
     registerAnchorNode(TsBenchScreen);
     registerAnchorNode(TsAboutScreen);
     registerAnchorNode(TsMixedGridScreen);
+    registerAnchorNode(TsFighter);
 });

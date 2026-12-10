@@ -1,0 +1,97 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const BAR_WIDTH = 500
+
+sub init()
+    m.colors = Theme.colors()
+    m.art = m.top.findNode("art")
+    m.halo = m.top.findNode("halo")
+    m.hpFill = m.top.findNode("hpFill")
+    m.hpLabel = m.top.findNode("hpLabel")
+    m.hpLabel.font = Theme.font(26)
+    m.hpLabel.color = m.colors.textMuted
+    m.nameLabel = m.top.findNode("nameLabel")
+    m.nameLabel.font = Theme.font(44, true)
+    m.nameLabel.color = m.colors.text
+    m.top.findNode("badgeLabel").font = Theme.font(20, true)
+    Ui.round(m.top.findNode("badgeBackground"), 20)
+    Ui.round(m.halo, 240)
+    Ui.round(m.top.findNode("hpTrack"), 10)
+    Ui.round(m.hpFill, 10)
+    m.lunge = m.top.findNode("lunge")
+    m.lunge.observeField("state", "onLungeState")
+    m.hit = m.top.findNode("hit")
+    m.hpAnim = m.top.findNode("hpAnim")
+    m.hpTween = m.top.findNode("hpTween")
+    m.maxHp = 0
+    m.currentHp = 0
+end sub
+
+sub onPokemonId()
+    m.top.ready = invalid
+    m.art.uri = Poke.artworkUrl(m.top.pokemonId)
+    m.nameLabel.text = "…"
+    Api.request(Poke.pokemonUrl(m.top.pokemonId), "pokemon", "onPokemon")
+end sub
+
+sub onPokemon(event as object)
+    response = event.getData()
+    if not response.ok then return
+    pokemon = response.data
+    stats = {}
+    for each stat in pokemon.stats
+        stats[stat.key] = stat.value
+    end for
+    ' Base HP alone ends a fight in two hits, so the arena scales it up.
+    m.maxHp = stats.hp * 3
+    m.currentHp = m.maxHp
+    m.nameLabel.text = pokemon.title
+    primary = pokemon.types[0]
+    if primary <> invalid then m.halo.color = Left(Theme.typeColor(primary), 8) + "40"
+    m.hpFill.width = BAR_WIDTH
+    m.hpFill.color = m.colors.success
+    showHp()
+    m.top.ready = { title: pokemon.title, hp: m.maxHp, attack: stats.attack, defense: stats.defense, speed: stats.speed }
+end sub
+
+sub onAttack()
+    direction = 1
+    if m.top.facing = "left" then direction = -1
+    m.top.findNode("lungeMove").keyValue = [[150, 80], [150 + 120 * direction, 60], [150, 80]]
+    m.lunge.control = "start"
+end sub
+
+sub onLungeState()
+    if m.lunge.state = "stopped" then m.top.attackDone = m.top.attack
+end sub
+
+' `strike` is { seq, amount }: an assocarray write always notifies, so two equal hits in a row
+' still register, and TsFighter receives the same shape.
+sub onStrike()
+    strike = m.top.strike
+    if strike = invalid then return
+    m.currentHp -= AsWhole(strike.amount)
+    if m.currentHp < 0 then m.currentHp = 0
+    m.hit.control = "start"
+    target = 0
+    if m.maxHp > 0 then target = m.currentHp / m.maxHp * BAR_WIDTH
+    m.hpTween.keyValue = [m.hpFill.width, target]
+    m.hpAnim.control = "start"
+    if m.currentHp * 4 < m.maxHp
+        m.hpFill.color = m.colors.danger
+    else if m.currentHp * 2 < m.maxHp
+        m.hpFill.color = m.colors.warning
+    end if
+    showHp()
+    m.top.hp = m.currentHp
+end sub
+
+sub showHp()
+    m.hpLabel.text = `HP ${m.currentHp} / ${m.maxHp}`
+end sub
+
+sub onPing()
+    m.top.pong = m.top.ping
+end sub

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="HybridBattleScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" title="Battle arena" lang="hybrid" subtitle="A BrighterScript host drives a BrighterScript fighter and a TypeScript fighter through the same fields" />
+        <BsFighter id="leftFighter" translation="[160, 200]" facing="right" />
+        <TsFighter id="rightFighter" translation="[1060, 200]" facing="left" />
+        <Label id="versus" translation="[860, 400]" width="200" horizAlign="center" text="VS" />
+        <Label id="log" translation="[96, 900]" width="1728" horizAlign="center" />
+        <Group id="actions" translation="[0, 960]" />
+        <Timer id="autoTimer" duration="1.3" repeat="true" />
+        <Timer id="pingTimer" duration="0.05" />
+    </children>
+</component>

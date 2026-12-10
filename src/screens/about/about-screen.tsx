@@ -1,85 +1,155 @@
-import { onPress, RootFocusBoundary, useFocusable } from "@roku-sdk/navigation";
+import { RootFocusBoundary } from "@roku-sdk/navigation";
 import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
 import { getAppInfo } from "@roku-sdk/runtime/app-info";
+import { type AppMemoryMonitor, getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getDeviceInfo } from "@roku-sdk/runtime/device-info";
-import { createSignal, For, onMount } from "@roku-sdk/solid";
+import { useLaunchConfig } from "@roku-sdk/runtime/launch-config";
+import { createEffect, createSignal, For, onCleanup, onMount } from "@roku-sdk/solid";
 
+import { PillButton } from "../../components/pill-button";
+import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
+import { sharedEffect } from "../../lib/effects";
+import { useAlive } from "../../lib/lifecycle";
+import { apiStats, errorMessage, pokeApi } from "../../lib/poke";
 import { screenDescriptor } from "../../lib/screen";
 import { colors, formatMs } from "../../lib/theme";
 
 const descriptor = screenDescriptor("TsAboutScreen");
-const retryId: object = {};
+type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
 
-function deviceRows(): [string, string][] {
+const checkId: object = {};
+// Roku adds a dozen launch parameters of its own; these are the ones this app defines.
+const APP_PARAMS = ["contentId", "mediaType", "lang", "screen"];
+
+type Row = [string, string];
+
+function deviceRows(memory: AppMemoryMonitor | undefined): Row[] {
     const device = getDeviceInfo();
-    const app = getAppInfo();
-    if (!device) return [["Device", "unavailable"]];
+    if (device === null) return [["Device", "unavailable"]];
     const os = device.osVersion;
+    const limit = memory?.getChannelMemoryLimit().maxForegroundMemory ?? 0;
     return [
         ["Model", `${device.modelDisplayName} (${device.model})`],
         ["Roku OS", `${os.major}.${os.minor}.${os.revision} build ${os.build}`],
         ["Graphics", String(device.graphicsPlatform)],
+        ["Video mode", device.videoMode],
         ["Country / locale", `${device.userCountryCode} / ${device.currentLocale}`],
-        ["App", app ? `${app.title} ${app.version}${app.isDev ? " (sideloaded)" : ""}` : "unavailable"]
+        ["Memory limit", `${Math.floor(limit / 1024)} MB foreground`],
+        ["Connection", "Reported to BrighterScript only"]
     ];
 }
 
-const TsAboutScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => {
-    const [network, setNetwork] = createSignal("Checking PokeAPI…");
+// getTSHeapInfo() is a plain object whose keys follow Hermes' own heap statistics.
+function heapSummary(memory: AppMemoryMonitor | undefined): string {
+    const info = memory?.getTSHeapInfo() as Record<string, unknown> | undefined;
+    if (info === undefined) return "unavailable";
+    const find = (pattern: RegExp) => info[Object.keys(info).find(key => pattern.test(key)) ?? ""];
+    const used = find(/^hermes_allocatedBytes$/) ?? find(/allocatedBytes$/i);
+    const total = find(/^hermes_heapSize$/) ?? find(/heapSize$/i);
+    if (typeof used === "number" && typeof total === "number") {
+        return `${(used / 1048576).toFixed(1)} MB used of ${(total / 1048576).toFixed(1)} MB`;
+    }
+    return Object.keys(info).slice(0, 3).join(", ");
+}
 
-    const check = async () => {
-        setNetwork("Checking PokeAPI…");
-        const started = performance.now();
-        try {
-            const response = await fetch("https://pokeapi.co/api/v2/pokemon?limit=1");
-            const elapsed = performance.now() - started;
-            if (!response.ok) {
-                setNetwork(`PokeAPI answered HTTP ${response.status}`);
-                return;
-            }
-            const body: unknown = JSON.parse(await response.text());
-            const count = (body as { count?: unknown } | null)?.count;
-            setNetwork(`PokeAPI reachable: ${String(count)} entries, ${formatMs(elapsed)}`);
-        } catch (error) {
-            setNetwork(`PokeAPI unreachable: ${(error as { message?: string } | null)?.message ?? "unknown error"}`);
-        }
-    };
-    onMount(() => void check());
+function describeParams(params: Record<string, unknown>): string {
+    const keys = Object.keys(params);
+    const ours = APP_PARAMS.filter(key => params[key] !== undefined).map(key => `${key}=${String(params[key])}`);
+    const fromOs = keys.length - ours.length;
+    const head = ours.length === 0 ? "no deep link" : ours.join("  ·  ");
+    return `${head}  ·  +${fromOs} from Roku OS`;
+}
 
+function InfoCard(props: { title: string; rows: Row[]; x: number }) {
+    const rounded = sharedEffect("card-28", () => <effect borderRadius={28} />);
     return (
-        <RootFocusBoundary
-            keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-            focusActive={inputs.focusActive ?? false}
-            setHandledKeys={outputs.handledKeys}
-            initialFocus={retryId}
-        >
-            <group>
-                <Text text="Device & app" size={56} bold translation={[96, 72]} />
-                <Text text="TYPESCRIPT" size={22} bold color={colors.typescriptLight} translation={[100, 150]} />
-                <For each={deviceRows()}>
-                    {(row, index) => (
-                        <group translation={[96, 230 + index() * 64]}>
-                            <Text text={row[0]} size={28} color={colors.textMuted} width={360} />
-                            <Text text={row[1]} size={28} translation={[380, 0]} width={1300} />
-                        </group>
-                    )}
-                </For>
-                <Text text={network()} size={28} color={colors.pokeYellow} translation={[96, 600]} width={1500} />
-                <RetryButton onSelect={() => void check()} />
-            </group>
-        </RootFocusBoundary>
-    );
-};
-
-function RetryButton(props: { onSelect: () => void }) {
-    const { ref, isFocused } = useFocusable({ focusId: retryId, onKey: { OK: onPress(() => props.onSelect()) } });
-    return (
-        <group ref={ref} translation={[96, 680]}>
-            <rectangle width={360} height={64} color={isFocused() ? colors.typescript : colors.chip} />
-            <Text text="Check again" size={28} bold width={360} height={64} horizAlign="center" vertAlign="center" />
+        <group translation={[props.x, 214]}>
+            <rectangle width={840} height={660} color={colors.surface} effect={rounded} />
+            <Text text={props.title} size={22} bold color={colors.pokeYellow} translation={[44, 36]} />
+            <For each={props.rows}>
+                {(row, index) => (
+                    <group translation={[44, 92 + index() * 76]}>
+                        <Text text={row[0]} size={24} color={colors.textMuted} width={230} />
+                        <Text text={row[1]} size={26} translation={[240, 0]} width={520} wrap maxLines={2} />
+                    </group>
+                )}
+            </For>
         </group>
     );
 }
+
+function AboutContent(props: { inputs: Inputs }) {
+    const alive = useAlive();
+    const { launchParams } = useLaunchConfig();
+    const [memory, setMemory] = createSignal<AppMemoryMonitor | undefined>(undefined);
+    const [tick, setTick] = createSignal(0);
+    const [check, setCheck] = createSignal("Asking PokeAPI…");
+    const [metrics, setMetrics] = createSignal("");
+
+    const appRows = (): Row[] => {
+        tick();
+        const app = getAppInfo();
+        const monitor = memory();
+        return [
+            ["Version", app ? `${app.title} ${app.version}  ·  ${app.isDev ? "Sideloaded" : "From the store"}` : "unavailable"],
+            ["This screen", "TypeScript on Hermes, off the render thread"],
+            ["Memory used", monitor ? `${monitor.getMemoryLimitPercent()}% of the app's limit` : "…"],
+            ["Launch params", describeParams(launchParams() as Record<string, unknown>)],
+            ["API requests", `${apiStats.requests} asked  ·  ${apiStats.network} network  ·  ${apiStats.cacheHits} cached  ·  ${apiStats.joined} joined`],
+            ["API failures", String(apiStats.failures)],
+            ["Script heap", heapSummary(monitor)]
+        ];
+    };
+
+    const runCheck = async () => {
+        setCheck("Asking PokeAPI…");
+        try {
+            // A fresh offset each time keeps this a real network round trip instead of a cache hit.
+            const { data, timing } = await pokeApi.list(Math.floor(Math.random() * 900), 1);
+            if (!alive()) return;
+            setCheck(`PokeAPI answered in ${formatMs(timing.networkMs)}  ·  parse ${formatMs(timing.parseMs)}  ·  ${data.total} Pokémon`);
+            setMetrics(`PokeAPI round trip ${formatMs(timing.networkMs)}`);
+        } catch (error) {
+            if (alive()) setCheck(`PokeAPI unreachable: ${errorMessage(error)}`);
+        }
+        setTick(tick() + 1);
+    };
+
+    onMount(() => {
+        void getAppMemoryMonitor().then(monitor => {
+            if (__DEV__) console.log(`[about] TS heap info: ${JSON.stringify(monitor.getTSHeapInfo())}`);
+            if (alive()) setMemory(monitor);
+        });
+        void runCheck();
+    });
+
+    createEffect(() => {
+        if (!(props.inputs.isActive ?? false)) return;
+        const timer = setInterval(() => setTick(tick() + 1), 2000);
+        onCleanup(() => clearInterval(timer));
+    });
+
+    return (
+        <group>
+            <ScreenHeader title="Device & app" subtitle="getDeviceInfo, getAppInfo, getAppMemoryMonitor and the client's counters" metrics={metrics()} />
+            <InfoCard title="THIS ROKU" rows={deviceRows(memory())} x={96} />
+            <InfoCard title="THIS APP" rows={appRows()} x={984} />
+            <PillButton focusId={checkId} text="Check PokeAPI" width={340} translation={[96, 924]} onSelect={() => void runCheck()} />
+            <Text text={check()} size={28} color={colors.textMuted} translation={[470, 924]} width={1350} height={64} vertAlign="center" />
+        </group>
+    );
+}
+
+const TsAboutScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
+    <RootFocusBoundary
+        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
+        focusActive={inputs.focusActive ?? false}
+        setHandledKeys={outputs.handledKeys}
+        initialFocus={checkId}
+    >
+        <AboutContent inputs={inputs} />
+    </RootFocusBoundary>
+);
 
 export default defineAnchorNode(descriptor, TsAboutScreen);

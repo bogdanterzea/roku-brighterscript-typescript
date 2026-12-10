@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One side of the battle arena. TsFighter (src/screens/hybrid/ts-fighter.tsx) has the same
+     fields, so the host drives both through one code path without knowing their language. -->
+<component name="BsFighter" extends="Group">
+    <interface>
+        <field id="pokemonId" type="integer" onChange="onPokemonId" />
+        <field id="facing" type="string" value="right" />
+        <field id="attack" type="integer" alwaysNotify="true" onChange="onAttack" />
+        <field id="strike" type="assocarray" onChange="onStrike" />
+        <field id="ping" type="integer" alwaysNotify="true" onChange="onPing" />
+        <field id="ready" type="assocarray" />
+        <field id="hp" type="integer" alwaysNotify="true" />
+        <field id="attackDone" type="integer" alwaysNotify="true" />
+        <field id="pong" type="integer" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Rectangle id="halo" translation="[110, 40]" width="480" height="480" color="0xFFFFFF14" />
+        <Poster id="art" translation="[150, 80]" width="400" height="400" loadWidth="400" loadHeight="400" loadDisplayMode="scaleToFit" />
+        <Group id="badge" translation="[0, 0]">
+            <Rectangle id="badgeBackground" width="210" height="40" color="0x9B5DE5FF" />
+            <Label id="badgeLabel" width="210" height="40" horizAlign="center" vertAlign="center" text="BRIGHTERSCRIPT" />
+        </Group>
+        <Label id="nameLabel" translation="[0, 560]" width="700" horizAlign="center" />
+        <Rectangle id="hpTrack" translation="[100, 630]" width="500" height="20" color="0xFFFFFF1F" />
+        <Rectangle id="hpFill" translation="[100, 630]" width="500" height="20" color="0x22C55EFF" />
+        <Label id="hpLabel" translation="[0, 664]" width="700" horizAlign="center" />
+        <Animation id="lunge" duration="0.42" easeFunction="inOutQuad">
+            <Vector2DFieldInterpolator id="lungeMove" key="[0, 0.45, 1]" fieldToInterp="art.translation" />
+        </Animation>
+        <Animation id="hit" duration="0.5" easeFunction="linear">
+            <Vector2DFieldInterpolator key="[0, 0.2, 0.4, 0.6, 0.8, 1]" keyValue="[[150, 80], [130, 80], [170, 80], [135, 80], [160, 80], [150, 80]]" fieldToInterp="art.translation" />
+            <FloatFieldInterpolator key="[0, 0.25, 0.5, 0.75, 1]" keyValue="[1, 0.3, 1, 0.3, 1]" fieldToInterp="art.opacity" />
+        </Animation>
+        <Animation id="hpAnim" duration="0.6" easeFunction="outCubic">
+            <FloatFieldInterpolator id="hpTween" key="[0, 1]" fieldToInterp="hpFill.width" />
+        </Animation>
+    </children>
+</component>

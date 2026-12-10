@@ -8,10 +8,12 @@ sub init()
     m.top.backgroundColor = Theme.colors().background
     m.screens = m.top.findNode("screens")
     m.toast = m.top.findNode("toast")
+    m.focusGuard = m.top.findNode("focusGuard")
+    m.focusGuard.observeField("fire", "onFocusGuard")
     m.stack = []
 
     worker = CreateObject("roSGNode", "PokeApiWorker")
-    m.global.addFields({ api: worker, favoritesVersion: 0 })
+    m.global.addFields({ api: worker, launchArgs: {} })
     worker.control = "run"
 
     push("HomeScreen", {})
@@ -47,6 +49,7 @@ sub push(component as string, params as object)
     end if
     setActive(screen, true)
     screen.setFocus(true)
+    m.focusGuard.control = "start"
 end sub
 
 sub pop()
@@ -65,6 +68,16 @@ sub pop()
     top.visible = true
     setActive(top, true)
     top.setFocus(true)
+    m.focusGuard.control = "start"
+end sub
+
+' A covered TypeScript screen can hand real focus back to one of its native leaves (a
+' MarkupGrid or keyboard bound to gainFocus) in the moment before it learns it is inactive.
+' Shortly after every push and pop, focus that leaked out of the top screen is put back.
+sub onFocusGuard()
+    top = currentScreen()
+    if top = invalid or m.top.dialog <> invalid then return
+    if not top.isInFocusChain() then top.setFocus(true)
 end sub
 
 sub popToHome()
@@ -125,6 +138,7 @@ end sub
 ' Deep links: contentId is a National Pokédex number; lang=ts opens the TypeScript screen.
 ' Sideload test: curl -d '' "http://<roku>:8060/launch/dev?contentId=25&mediaType=special&lang=ts"
 sub onLaunchArgs()
+    m.global.launchArgs = m.top.launchArgs
     openDeepLink(m.top.launchArgs)
 end sub
 

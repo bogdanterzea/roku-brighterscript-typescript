@@ -9,6 +9,7 @@ export interface ScreenHeaderProps {
     title: string;
     subtitle: string;
     metrics?: string;
+    lang?: "ts" | "hybrid";
 }
 
 const BADGE_WIDTH = 168;
@@ -21,8 +22,8 @@ export function ScreenHeader(props: ScreenHeaderProps) {
     return (
         <group>
             <Text text={props.title} size={56} bold translation={[96, 52]} />
-            <rectangle translation={[98, 128]} width={BADGE_WIDTH} height={40} color={colors.typescript} effect={pill} />
-            <Text text="TYPESCRIPT" size={20} bold translation={[98, 128]} width={BADGE_WIDTH} height={40} horizAlign="center" vertAlign="center" />
+            <rectangle translation={[98, 128]} width={BADGE_WIDTH} height={40} color={props.lang === "hybrid" ? colors.hybrid : colors.typescript} effect={pill} />
+            <Text text={props.lang === "hybrid" ? "HYBRID" : "TYPESCRIPT"} size={20} bold translation={[98, 128]} width={BADGE_WIDTH} height={40} horizAlign="center" vertAlign="center" />
             <Text text={props.subtitle} size={24} color={colors.textMuted} translation={[98 + BADGE_WIDTH + 18, 128]} height={40} vertAlign="center" />
             <Show when={(props.metrics ?? "") !== ""}>
                 <group translation={[1824 - metricsWidth(), 60]}>
