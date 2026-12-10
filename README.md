@@ -192,12 +192,16 @@ brighterscript/
   components/api/                  PokeApiWorker task and its ApiTicket
   components/home/                 the home screen
   components/widgets/              LabButton, ScreenHeader, StatusPanel, PokemonCard, MiniCard, TypeChips, Toast
-  components/screens/<feature>/    Bs<Feature>Screen and its widgets; screens/hybrid holds the two mixed screens
+  components/screens/<feature>/    Bs<Feature>Screen.xml/.bs, plus files of the same component the screen
+                                   imports (BrowseHero.bs, PlayerOverlay.bs…); screens/hybrid holds the mixed screens
   images/                          icons, splash, backdrop, spinner
 src/
   index.ts                         registers every TypeScript screen as an anchor node
-  lib/                             PokeAPI client and shapers, registry, theme, screen helper, formatting, effects
-  components/                      the TypeScript twins of the widgets
+  lib/screen.tsx                   defineScreen(): the screen contract and its root focus boundary
+  lib/                             PokeAPI client and shapers (poke), registry (store), theme, format,
+                                   effects, lifecycle (useHost, useAlive), with Jest tests beside them
+  components/                      the TypeScript twins of the widgets, plus pokemon-grid (what the
+                                   four FlexGrid screens share) and dialog-palette
   screens/<feature>/               <feature>-screen.tsx and the files it is split into
   runtime/                         TsRuntimeBridge: values from the host to the TypeScript runtime
 docs/screenshots/                  images for this README
@@ -211,7 +215,9 @@ Generated and git-ignored: `build/`, `dist-dev/`, `dist-build/`, `*.xml.d.ts`, `
 
 1. `brighterscript/components/screens/<feature>/Bs<Feature>Screen.xml` extending `LabScreen`, and its
    `.bs` with `import` lines for the shared namespaces it uses.
-2. `src/screens/<feature>/<feature>-screen.tsx` built with the screen helper in `src/lib/screen.ts`.
+2. `src/screens/<feature>/<feature>-screen.tsx`: `export default defineScreen("Ts<Feature>Screen",
+   { initialFocus, navigation }, Content)` (from `src/lib/screen.tsx`), where `Content` receives
+   `{ inputs, outputs }` and renders inside the screen's focus boundary.
 3. Register the TypeScript screen in `src/index.ts`, and add a row to `Routes.features()` in
    `brighterscript/source/shared/Routes.bs`, naming the techniques each version uses.
 4. Give both versions the same layout, copy and behaviour, a loading state, an error state with

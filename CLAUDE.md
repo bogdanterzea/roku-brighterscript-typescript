@@ -57,8 +57,10 @@ them before using an SDK API you have not used in this repo.
 - `AppScene` (BrighterScript) owns the screen stack and the Back key for every screen. It creates
   BrighterScript screens and TypeScript anchor nodes the same way, with `CreateObject`.
 - Screen contract: `params`, `isActive` in; `navigate`, `closeRequested`, `toast` out. BrighterScript
-  screens extend `LabScreen`; TypeScript screens use the helper in `src/lib/screen.ts`. The host also
-  sets `closed` on a BrighterScript screen just before removing it; TypeScript screens get `onCleanup`.
+  screens extend `LabScreen`; TypeScript screens are `defineScreen(name, { initialFocus, navigation },
+  Content)` from `src/lib/screen.tsx`, and `Content` gets `{ inputs, outputs }` (`useHost(outputs)` for
+  open/close/toast). The host also sets `closed` on a BrighterScript screen just before removing it;
+  TypeScript screens get `onCleanup`.
 - Data: BrighterScript screens call `request(url, shape, "callback", context)` (from `LabScreen`; it
   wraps `Api.request` and drops the tickets when the screen closes). TypeScript calls `pokeApi.*`
   and checks `useAlive()` before writing a result into a signal.
@@ -101,6 +103,13 @@ them before using an SDK API you have not used in this repo.
   with `useFocusable` and binds `gainFocus={isFocused() && isActive}`. Without the `isActive` gate a
   covered screen can pull real focus back; the host also re-checks focus 250 ms after each push/pop.
 - Omitting `navigation` on a `FocusBoundary` disables arrow-key movement; set it explicitly.
+- The SDK's `FocusBoundaryBaseShim` claims every key, Back included, while `handledKeys` is empty,
+  and a focus tree reports `{}` whenever the focused leaf claims nothing (a native grid with real
+  focus). `defineScreen` substitutes a placeholder key so Back always reaches the host; keep that.
+- Writing `null` to an anchor output throws on Roku OS 16.0.4; reset an Object output to `{}`.
+- Shared pieces: `src/lib/format.ts` (durations, timecodes, bitrates, `clock()`),
+  `src/components/pokemon-grid.ts` (focus strategy, highlight, open-on-select for the FlexGrid
+  screens), `src/components/dialog-palette.tsx` (pass one node to every native dialog).
 - Build node-valued props (fonts, effects, palettes, content nodes) once, outside the expression that
   reads signals, or they are rebuilt on every change. Effects come from the helpers in
   `src/lib/effects.ts`; one Effect node can back many nodes.
