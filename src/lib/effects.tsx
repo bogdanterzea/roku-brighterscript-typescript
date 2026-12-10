@@ -12,11 +12,11 @@ export function deviceDrawsEffects(): boolean {
     return drawsEffects;
 }
 
-// One Effect node can back any number of Rectangles and Posters, so the common shapes are made
-// once and shared: a grid of 60 cards then holds two Effect nodes instead of 120.
+// One Effect node can back any number of Rectangles and Posters, so each look is made once and
+// shared: a grid of 60 cards then holds two Effect nodes instead of 120.
 const shared = new Map<string, unknown>();
 
-export function sharedEffect<T>(key: string, create: () => T): T {
+function sharedEffect<T>(key: string, create: () => T): T {
     let effect = shared.get(key) as T | undefined;
     if (effect === undefined) {
         // createRoot detaches the node from whichever component happened to ask first, so it is
@@ -25,4 +25,17 @@ export function sharedEffect<T>(key: string, create: () => T): T {
         shared.set(key, effect);
     }
     return effect;
+}
+
+// Keyed by the radius alone, so every shape with the same corners shares one node whatever its
+// size: a circle passes half its diameter.
+export function roundedEffect(radius: number) {
+    return sharedEffect(`rounded-${radius}`, () => <effect borderRadius={radius} />);
+}
+
+// The rounded corners plus a border, as drawn around a focused card.
+export function ringEffect(radius: number, borderWidth: number, borderColor: string) {
+    return sharedEffect(`ring-${radius}-${borderWidth}-${borderColor}`, () => (
+        <effect borderRadius={radius} borderWidth={borderWidth} borderColor={borderColor} />
+    ));
 }

@@ -4,18 +4,22 @@ import { type AnchorNodeImplementation, defineAnchorNode, FieldType } from "@rok
 import { createEffect, createSignal, on, onCleanup } from "@roku-sdk/solid";
 
 import { Text } from "../../components/text";
-import { sharedEffect } from "../../lib/effects";
+import { roundedEffect } from "../../lib/effects";
 import { useAlive } from "../../lib/lifecycle";
-import { pokeApi, urls } from "../../lib/poke";
-import { colors, typeColor } from "../../lib/theme";
+import { errorMessage, pokeApi, urls } from "../../lib/poke";
+import { colors, haloColor } from "../../lib/theme";
 
 // The same fields as brighterscript/components/screens/hybrid/BsFighter.xml, so the BrighterScript
-// host drives both fighters through one code path.
+// host drives both fighters through one code path. `ready` is { id, title, hp, attack, defense,
+// speed } once loaded, or { id, error } on failure.
 const descriptor = {
     componentName: "TsFighter",
     extends: "Group" as const,
     inputFields: {
         pokemonId: FieldType.Number(0),
+        // Incremented by the host to load the same Pokémon again: writing an unchanged
+        // pokemonId notifies nothing.
+        attempt: FieldType.Number(0),
         facing: FieldType.String("left"),
         attack: FieldType.Number(0),
         strike: FieldType.Object(),
@@ -38,41 +42,57 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
     const [art, setArt] = createSignal<DomNode | undefined>(undefined);
     const [fill, setFill] = createSignal<DomNode | undefined>(undefined);
     const [title, setTitle] = createSignal("…");
-    const [halo, setHalo] = createSignal("0xFFFFFF14");
+    const [halo, setHalo] = createSignal<string>(colors.chip);
     const [maxHp, setMaxHp] = createSignal(0);
     const [hp, setHp] = createSignal(0);
     const [lungeTarget, setLungeTarget] = createSignal<[number, number]>(REST);
     const [artPosition, setArtPosition] = createSignal<[number, number]>(REST);
     const [artOpacity, setArtOpacity] = createSignal(1);
     let lungePhase: "idle" | "out" | "back" = "idle";
+    let loadGeneration = 0;
+    let reported = false;
     const timers: number[] = [];
     onCleanup(() => timers.forEach(timer => clearTimeout(timer)));
 
     createEffect(
-        on(
-            () => inputs.pokemonId ?? 0,
-            pokemonId => {
-                if (pokemonId <= 0) return;
-                setTitle("…");
-                void pokeApi.pokemon(pokemonId).then(({ data }) => {
-                    if (!alive()) return;
+        on([() => inputs.pokemonId ?? 0, () => inputs.attempt ?? 0], ([pokemonId]) => {
+            const generation = ++loadGeneration;
+            // Back to the field's initial empty object, which carries no id, so the host reads it as
+            // not ready. BsFighter writes invalid instead; a TypeScript output cannot: writing null
+            // throws on Roku OS 16.0.4 (anchorNodeApi.onAnchorNodeNullPropChange is undefined).
+            if (reported) outputs.ready({});
+            reported = false;
+            if (pokemonId <= 0) return;
+            setTitle("…");
+            const isCurrent = () => alive() && generation === loadGeneration;
+            pokeApi.pokemon(pokemonId).then(
+                ({ data }) => {
+                    if (!isCurrent()) return;
                     const stat = (key: string) => data.stats.find(entry => entry.key === key)?.value ?? 0;
                     // Base HP alone ends a fight in two hits, so the arena scales it up.
                     const total = stat("hp") * 3;
                     setTitle(data.title);
-                    setHalo(data.types[0] === undefined ? "0xFFFFFF14" : `${typeColor(data.types[0]).slice(0, 8)}40`);
+                    setHalo(haloColor(data.types[0]));
                     setMaxHp(total);
                     setHp(total);
+                    reported = true;
                     outputs.ready({
+                        id: pokemonId,
                         title: data.title,
                         hp: total,
                         attack: stat("attack"),
                         defense: stat("defense"),
                         speed: stat("speed")
                     });
-                });
-            }
-        )
+                },
+                (error: unknown) => {
+                    if (!isCurrent()) return;
+                    setTitle("Did not load");
+                    reported = true;
+                    outputs.ready({ id: pokemonId, error: errorMessage(error) });
+                }
+            );
+        })
     );
 
     createEffect(
@@ -125,9 +145,9 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
         if (hp() * 2 < maxHp()) return colors.warning;
         return colors.success;
     };
-    const pill = sharedEffect("pill-20", () => <effect borderRadius={20} />);
-    const bar = sharedEffect("bar-10", () => <effect borderRadius={10} />);
-    const circle = sharedEffect("circle-240", () => <effect borderRadius={240} />);
+    const pill = roundedEffect(20);
+    const bar = roundedEffect(10);
+    const circle = roundedEffect(240);
 
     return (
         <group>
@@ -156,7 +176,7 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
                 effect={bar}
             />
             <Text
-                text={`HP ${hp()} / ${maxHp()}`}
+                text={maxHp() > 0 ? `HP ${hp()} / ${maxHp()}` : ""}
                 size={26}
                 color={colors.textMuted}
                 translation={[0, 664]}

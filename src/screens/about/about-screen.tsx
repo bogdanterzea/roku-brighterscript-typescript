@@ -1,5 +1,3 @@
-import { RootFocusBoundary } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
 import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { type AppMemoryMonitor, getAppMemoryMonitor } from "@roku-sdk/runtime/app-memory-monitor";
 import { getDeviceInfo } from "@roku-sdk/runtime/device-info";
@@ -9,14 +7,12 @@ import { createEffect, createSignal, For, onCleanup, onMount } from "@roku-sdk/s
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
-import { sharedEffect } from "../../lib/effects";
+import { roundedEffect } from "../../lib/effects";
+import { formatMs } from "../../lib/format";
 import { useAlive } from "../../lib/lifecycle";
 import { apiStats, errorMessage, pokeApi } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
-import { colors, formatMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsAboutScreen");
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
+import { defineScreen, type ScreenProps } from "../../lib/screen";
+import { colors } from "../../lib/theme";
 
 const checkId: object = {};
 // Roku adds a dozen launch parameters of its own; these are the ones this app defines.
@@ -65,7 +61,7 @@ function describeParams(params: Record<string, unknown>): string {
 }
 
 function InfoCard(props: { title: string; rows: Row[]; x: number }) {
-    const rounded = sharedEffect("card-28", () => <effect borderRadius={28} />);
+    const rounded = roundedEffect(28);
     return (
         <group translation={[props.x, 214]}>
             <rectangle width={840} height={660} color={colors.surface} effect={rounded} />
@@ -82,10 +78,11 @@ function InfoCard(props: { title: string; rows: Row[]; x: number }) {
     );
 }
 
-function AboutContent(props: { inputs: Inputs }) {
+function AboutContent(props: ScreenProps) {
     const alive = useAlive();
     const { launchParams } = useLaunchConfig();
     const [memory, setMemory] = createSignal<AppMemoryMonitor | undefined>(undefined);
+    // apiStats is a plain object, not a signal: bumping the tick makes the app card read it again.
     const [tick, setTick] = createSignal(0);
     const [check, setCheck] = createSignal("Asking PokeAPI…");
     const [metrics, setMetrics] = createSignal("");
@@ -122,19 +119,19 @@ function AboutContent(props: { inputs: Inputs }) {
             );
             setMetrics(`PokeAPI round trip ${formatMs(timing.networkMs)}`);
         } catch (error) {
-            if (alive()) setCheck(`PokeAPI unreachable: ${errorMessage(error)}`);
+            if (!alive()) return;
+            setCheck(`PokeAPI unreachable: ${errorMessage(error)}`);
         }
         setTick(tick() + 1);
     };
 
     onMount(() => {
-        void getAppMemoryMonitor().then(monitor => {
-            if (__DEV__)
-                console.log(
-                    `[about] TS heap info: ${JSON.stringify(monitor.getTSHeapInfo(), (_key, value: unknown) => asNumber(value) ?? value)}`
-                );
-            if (alive()) setMemory(monitor);
-        });
+        void getAppMemoryMonitor().then(
+            monitor => {
+                if (alive()) setMemory(monitor);
+            },
+            () => undefined
+        );
         void runCheck();
     });
 
@@ -173,15 +170,4 @@ function AboutContent(props: { inputs: Inputs }) {
     );
 }
 
-const TsAboutScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={checkId}
-    >
-        <AboutContent inputs={inputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsAboutScreen);
+export default defineScreen("TsAboutScreen", { initialFocus: checkId }, AboutContent);

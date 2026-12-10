@@ -1,6 +1,6 @@
 import { onPress, useFocusable } from "@roku-sdk/navigation";
 
-import { sharedEffect } from "../lib/effects";
+import { ringEffect, roundedEffect } from "../lib/effects";
 import { urls } from "../lib/poke";
 import { colors } from "../lib/theme";
 import { Text } from "./text";
@@ -20,10 +20,8 @@ export interface MiniCardProps {
 export function MiniCard(props: MiniCardProps) {
     const { ref, isFocused } = useFocusable({ focusId: props.focusId, onKey: { OK: onPress(() => props.onSelect()) } });
     const size = () => props.size ?? 128;
-    const resting = sharedEffect("mini-resting", () => <effect borderRadius={22} />);
-    const ring = sharedEffect("mini-ring", () => (
-        <effect borderRadius={22} borderWidth={4} borderColor={colors.pokeYellow} />
-    ));
+    const resting = roundedEffect(22);
+    const ring = ringEffect(22, 4, colors.pokeYellow);
     return (
         <group ref={ref} translation={props.translation ?? [0, 0]}>
             <group scale={isFocused() ? [1.08, 1.08] : [1, 1]} scaleRotateCenter={[size() / 2, size() / 2]}>

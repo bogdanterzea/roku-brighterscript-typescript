@@ -1,6 +1,6 @@
 import { onPress, useFocusable } from "@roku-sdk/navigation";
 
-import { sharedEffect } from "../lib/effects";
+import { roundedEffect } from "../lib/effects";
 import { colors } from "../lib/theme";
 import { Text } from "./text";
 
@@ -22,22 +22,22 @@ export function PillButton(props: PillButtonProps) {
     });
     const height = () => props.height ?? 64;
     const accent = () => props.accent ?? colors.typescript;
-    const rounded = sharedEffect(`pill-${height()}`, () => <effect borderRadius={height() / 2} />);
-    const dot = sharedEffect("dot-12", () => <effect borderRadius={6} />);
+    const rounded = roundedEffect(height() / 2);
+    const dot = roundedEffect(6);
     return (
         <group ref={ref} translation={props.translation ?? [0, 0]}>
             <group scale={isFocused() ? [1.06, 1.06] : [1, 1]} scaleRotateCenter={[props.width / 2, height() / 2]}>
                 <rectangle
                     width={props.width}
                     height={height()}
-                    color={isFocused() ? accent() : "0xFFFFFF14"}
+                    color={isFocused() ? accent() : colors.chip}
                     effect={rounded}
                 />
                 <rectangle
                     width={12}
                     height={12}
                     translation={[28, (height() - 12) / 2]}
-                    color={isFocused() ? "0xFFFFFFFF" : accent()}
+                    color={isFocused() ? colors.surfaceFocus : accent()}
                     effect={dot}
                 />
                 <Text
@@ -48,7 +48,7 @@ export function PillButton(props: PillButtonProps) {
                     width={props.width - 76}
                     height={height()}
                     vertAlign="center"
-                    color={isFocused() ? "0xFFFFFFFF" : colors.text}
+                    color={isFocused() ? colors.surfaceFocus : colors.text}
                 />
             </group>
         </group>

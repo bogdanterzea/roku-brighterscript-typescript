@@ -1,27 +1,18 @@
 import { DynamicMiniKeyboard } from "@roku-sdk/components";
-import {
-    defineFlexGrid,
-    type FlexGridHandle,
-    floatingFocusStrategy,
-    floatingFocusYStrategy
-} from "@roku-sdk/flex-grid";
-import { createFocusHighlightPlugin } from "@roku-sdk/flex-grid/focus-highlight";
-import { onPress, RootFocusBoundary, useFocusable, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { defineFlexGrid, type FlexGridHandle } from "@roku-sdk/flex-grid";
+import { onPress, useFocusable, useFocusActions } from "@roku-sdk/navigation";
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "@roku-sdk/solid";
 
 import { pokemonCell } from "../../components/pokemon-cell";
+import { floatingGridFocus, focusHighlightWhile, openDetailOnSelect } from "../../components/pokemon-grid";
 import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
-import { clock, useAlive, useHost } from "../../lib/lifecycle";
+import { clock, formatMs, formatPreciseMs } from "../../lib/format";
+import { useAlive, useHost } from "../../lib/lifecycle";
 import { errorMessage, pokeApi, POKEDEX_SIZE, type PokemonSummary } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
-import { colors, formatMs, formatPreciseMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsSearchScreen");
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
+import { defineScreen, type ScreenProps } from "../../lib/screen";
+import { colors } from "../../lib/theme";
 
 const RESULT_LIMIT = 60;
 const PREVIEW_COUNT = 24;
@@ -34,10 +25,6 @@ const resultsId: object = {};
 const retryId: object = {};
 const navigationMap = new Map([[retryId, { left: keyboardId }]]);
 const Results = defineFlexGrid<PokemonSummary>();
-const focusConfig = {
-    horizontal: { strategy: floatingFocusStrategy, options: { focusOffset: 0 } },
-    vertical: { strategy: floatingFocusYStrategy, options: { focusOffset: 0 } }
-};
 
 interface Filtered {
     typed: string;
@@ -73,7 +60,7 @@ function SearchKeyboard(props: { active: boolean; onText: (text: string) => void
     );
 }
 
-function SearchContent(props: { inputs: Inputs; outputs: Outputs }) {
+function SearchContent(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
@@ -85,14 +72,7 @@ function SearchContent(props: { inputs: Inputs; outputs: Outputs }) {
     let grid: FlexGridHandle<PokemonSummary> | null = null;
     let resultsChanged = true;
     let debounce: ReturnType<typeof setTimeout> | undefined;
-    // A cell's focused() follows the grid's own position, so without this the last card focused
-    // keeps its ring while the keyboard has focus.
-    const gridPlugins = [
-        createFocusHighlightPlugin<PokemonSummary>({
-            visible: () => focus.focusedId() === resultsId,
-            renderNode: false
-        })
-    ];
+    const gridPlugins = [focusHighlightWhile(() => focus.focusedId() === resultsId)];
 
     const loadIndex = async () => {
         setLoadState("loading");
@@ -123,9 +103,9 @@ function SearchContent(props: { inputs: Inputs; outputs: Outputs }) {
         const items = index();
         if (items === undefined) return undefined;
         const text = typed();
-        const started = performance.now();
+        const elapsed = clock();
         const matches = filterIndex(items, text.toLowerCase().replace(/ /g, "-"));
-        return { typed: text, matches, filterMs: performance.now() - started };
+        return { typed: text, matches, filterMs: elapsed() };
     });
     createEffect(on(filtered, () => (resultsChanged = true)));
 
@@ -222,7 +202,7 @@ function SearchContent(props: { inputs: Inputs; outputs: Outputs }) {
                     numCols={COLUMNS}
                     cellSize={[248, 220]}
                     cellSpacing={[24, 24]}
-                    focus={focusConfig}
+                    focus={floatingGridFocus}
                     getCellComponent={pokemonCell}
                     plugins={gridPlugins}
                     rows={rows}
@@ -232,11 +212,7 @@ function SearchContent(props: { inputs: Inputs; outputs: Outputs }) {
                     onEdgeReached={edge => {
                         if (edge === "left") focus.setFocus(keyboardId);
                     }}
-                    onItemSelected={(_row, _col, item) => {
-                        if (item === undefined) return false;
-                        host.open("TsDetailScreen", { id: item.id });
-                        return true;
-                    }}
+                    onItemSelected={openDetailOnSelect(host)}
                 />
             </group>
             <StatusPanel
@@ -252,16 +228,4 @@ function SearchContent(props: { inputs: Inputs; outputs: Outputs }) {
     );
 }
 
-const TsSearchScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={keyboardId}
-        navigationMap={navigationMap}
-    >
-        <SearchContent inputs={inputs} outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsSearchScreen);
+export default defineScreen("TsSearchScreen", { initialFocus: keyboardId, navigationMap }, SearchContent);

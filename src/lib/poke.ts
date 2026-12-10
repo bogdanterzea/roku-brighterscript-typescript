@@ -246,7 +246,7 @@ export function simulateFailures(count: number): void {
 export const apiStats = { requests: 0, network: 0, cacheHits: 0, joined: 0, failures: 0, chars: 0 };
 
 // A cancel rejects with a plain { name: "AbortError" } object, not an Error instance.
-export const isAbort = (error: unknown): boolean => (error as { name?: unknown } | null)?.name === "AbortError";
+const isAbort = (error: unknown): boolean => (error as { name?: unknown } | null)?.name === "AbortError";
 
 export function errorMessage(error: unknown): string {
     const message = (error as { message?: unknown } | null)?.message;

@@ -55,16 +55,11 @@ export function typeColor(typeName: string): string {
     return typePalette[typeName] ?? "0x777777FF";
 }
 
+// The translucent circle behind a Pokémon's artwork, tinted by its first type.
+export function haloColor(typeName: string | undefined): string {
+    return typeName === undefined ? colors.chip : `${typeColor(typeName).slice(0, 8)}40`;
+}
+
 export function typeTextColor(typeName: string): string {
     return lightTypes.has(typeName) ? "0x1B1B1BFF" : "0xFFFFFFFF";
-}
-
-export function formatMs(ms: number): string {
-    return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
-}
-
-// A registry read or a filter pass takes well under a millisecond, which formatMs would print as
-// "0 ms". Ui.formatMicroseconds is the BrighterScript twin and truncates the same way.
-export function formatPreciseMs(ms: number): string {
-    return ms < 10 ? `${ms.toFixed(1)} ms` : formatMs(Math.floor(ms));
 }

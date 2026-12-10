@@ -1,29 +1,20 @@
 import { StandardMessageDialog } from "@roku-sdk/components";
-import {
-    defineFlexGrid,
-    type FlexGridHandle,
-    floatingFocusStrategy,
-    floatingFocusYStrategy
-} from "@roku-sdk/flex-grid";
-import { createFocusHighlightPlugin } from "@roku-sdk/flex-grid/focus-highlight";
-import { RootFocusBoundary, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { defineFlexGrid, type FlexGridHandle } from "@roku-sdk/flex-grid";
+import { useFocusActions } from "@roku-sdk/navigation";
 import { createEffect, createMemo, createSignal, on, Show } from "@roku-sdk/solid";
 
 import { PillButton } from "../../components/pill-button";
 import { pokemonCell } from "../../components/pokemon-cell";
+import { floatingGridFocus, focusHighlightWhile, openDetailOnSelect } from "../../components/pokemon-grid";
 import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel } from "../../components/status-panel";
 import { Text } from "../../components/text";
+import { clock, formatPreciseMs } from "../../lib/format";
 import { useAlive, useHost } from "../../lib/lifecycle";
 import { numberLabel, POKEDEX_SIZE, type PokemonSummary, title } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
+import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { clearFavorites, readFavorites } from "../../lib/store";
-import { colors, formatPreciseMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsFavoritesScreen");
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
+import { colors } from "../../lib/theme";
 
 const COLUMNS = 6;
 const MAX_ROWS = Math.ceil(POKEDEX_SIZE / COLUMNS);
@@ -32,14 +23,10 @@ const clearId: object = {};
 const gridId: object = {};
 const navigationMap = new Map([[clearId, { down: gridId }]]);
 const Grid = defineFlexGrid<PokemonSummary>();
-const focusConfig = {
-    horizontal: { strategy: floatingFocusStrategy, options: { focusOffset: 0 } },
-    vertical: { strategy: floatingFocusYStrategy, options: { focusOffset: 0 } }
-};
 
 const countLabel = (count: number) => `${count} ${count === 1 ? "favorite" : "favorites"}`;
 
-function FavoritesContent(props: { inputs: Inputs; outputs: Outputs }) {
+function FavoritesContent(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
@@ -48,20 +35,16 @@ function FavoritesContent(props: { inputs: Inputs; outputs: Outputs }) {
     const [confirming, setConfirming] = createSignal(false);
     let grid: FlexGridHandle<PokemonSummary> | null = null;
     let focusedIndex = 0;
-    // A cell's focused() follows the grid's own position, so without this the card last focused
-    // keeps its ring while the Clear all button has focus.
-    const gridPlugins = [
-        createFocusHighlightPlugin<PokemonSummary>({ visible: () => focus.focusedId() === gridId, renderNode: false })
-    ];
+    const gridPlugins = [focusHighlightWhile(() => focus.focusedId() === gridId)];
 
     // The detail screens of both languages write the same registry key, so reading it again
     // whenever this screen comes back to the top picks up a change made on either of them.
     const reload = async () => {
-        const started = performance.now();
+        const elapsed = clock();
         const saved = await readFavorites();
-        const elapsed = performance.now() - started;
+        const readTook = elapsed();
         if (!alive()) return;
-        setReadMs(elapsed);
+        setReadMs(readTook);
         setFavorites(
             saved.map(entry => ({
                 id: entry.id,
@@ -139,7 +122,7 @@ function FavoritesContent(props: { inputs: Inputs; outputs: Outputs }) {
                     numCols={COLUMNS}
                     cellSize={[262, 232]}
                     cellSpacing={[26, 24]}
-                    focus={focusConfig}
+                    focus={floatingGridFocus}
                     getCellComponent={pokemonCell}
                     plugins={gridPlugins}
                     rows={rows}
@@ -152,11 +135,7 @@ function FavoritesContent(props: { inputs: Inputs; outputs: Outputs }) {
                     onEdgeReached={edge => {
                         if (edge === "top" && count() > 0) focus.setFocus(clearId);
                     }}
-                    onItemSelected={(_row, _col, item) => {
-                        if (item === undefined) return false;
-                        host.open("TsDetailScreen", { id: item.id });
-                        return true;
-                    }}
+                    onItemSelected={openDetailOnSelect(host)}
                 />
             </group>
             <StatusPanel
@@ -183,16 +162,4 @@ function FavoritesContent(props: { inputs: Inputs; outputs: Outputs }) {
     );
 }
 
-const TsFavoritesScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={gridId}
-        navigationMap={navigationMap}
-    >
-        <FavoritesContent inputs={inputs} outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsFavoritesScreen);
+export default defineScreen("TsFavoritesScreen", { initialFocus: gridId, navigationMap }, FavoritesContent);

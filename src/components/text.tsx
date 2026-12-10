@@ -1,4 +1,4 @@
-import { fonts } from "../lib/theme";
+import { colors, fonts } from "../lib/theme";
 
 export interface TextProps {
     text: string;
@@ -19,10 +19,13 @@ export interface TextProps {
 // A Label with a sized system font. The eight `font:…SystemFont` presets ignore any
 // size, so every label goes through SystemFontFile / BoldSystemFontFile instead.
 export function Text(props: TextProps) {
+    // Built once: written inline in the label's props, every change to the text, colour or
+    // position would build a new Font node. Its own fields still follow size and bold.
+    const font = <font uri={props.bold ? fonts.bold : fonts.regular} size={props.size} />;
     return (
         <label
             text={props.text}
-            color={props.color ?? "0xF4F5FBFF"}
+            color={props.color ?? colors.text}
             translation={props.translation ?? [0, 0]}
             width={props.width ?? 0}
             height={props.height ?? 0}
@@ -32,7 +35,7 @@ export function Text(props: TextProps) {
             vertAlign={props.vertAlign ?? "top"}
             opacity={props.opacity ?? 1}
             visible={props.visible ?? true}
-            font={<font uri={props.bold ? fonts.bold : fonts.regular} size={props.size} />}
+            font={font}
         />
     );
 }
