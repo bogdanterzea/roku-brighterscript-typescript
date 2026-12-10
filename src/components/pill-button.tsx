@@ -27,9 +27,29 @@ export function PillButton(props: PillButtonProps) {
     return (
         <group ref={ref} translation={props.translation ?? [0, 0]}>
             <group scale={isFocused() ? [1.06, 1.06] : [1, 1]} scaleRotateCenter={[props.width / 2, height() / 2]}>
-                <rectangle width={props.width} height={height()} color={isFocused() ? accent() : "0xFFFFFF14"} effect={rounded} />
-                <rectangle width={12} height={12} translation={[28, (height() - 12) / 2]} color={isFocused() ? "0xFFFFFFFF" : accent()} effect={dot} />
-                <Text text={props.text} size={28} bold translation={[56, 0]} width={props.width - 76} height={height()} vertAlign="center" color={isFocused() ? "0xFFFFFFFF" : colors.text} />
+                <rectangle
+                    width={props.width}
+                    height={height()}
+                    color={isFocused() ? accent() : "0xFFFFFF14"}
+                    effect={rounded}
+                />
+                <rectangle
+                    width={12}
+                    height={12}
+                    translation={[28, (height() - 12) / 2]}
+                    color={isFocused() ? "0xFFFFFFFF" : accent()}
+                    effect={dot}
+                />
+                <Text
+                    text={props.text}
+                    size={28}
+                    bold
+                    translation={[56, 0]}
+                    width={props.width - 76}
+                    height={height()}
+                    vertAlign="center"
+                    color={isFocused() ? "0xFFFFFFFF" : colors.text}
+                />
             </group>
         </group>
     );

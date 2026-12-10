@@ -13,7 +13,6 @@ import { screenDescriptor } from "../../lib/screen";
 import { readJson, writeJson } from "../../lib/store";
 import { colors, formatMs } from "../../lib/theme";
 
-
 const descriptor = screenDescriptor("TsBenchScreen");
 type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
 
@@ -38,7 +37,8 @@ function buildFlavor(): string {
     if (DEV_BUILD) return "rk dev build: unoptimised JavaScript, so timings are pessimistic";
     const app = getAppInfo();
     if (app !== null && !app.isDev) return "store build: Hermes bytecode compiled at publishing";
-    if (app?.getManifestValue("enable_hermes_optimization") === "1") return "sideloaded release build, Hermes optimizer on";
+    if (app?.getManifestValue("enable_hermes_optimization") === "1")
+        return "sideloaded release build, Hermes optimizer on";
     return "sideloaded release build: minified JavaScript, optimizer off";
 }
 

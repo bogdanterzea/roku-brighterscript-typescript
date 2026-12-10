@@ -22,7 +22,16 @@ export function TypeChips(props: { types: string[]; translation?: [number, numbe
                 {chip => (
                     <group translation={[chip.x, 0]}>
                         <rectangle width={chip.width} height={44} color={typeColor(chip.typeName)} effect={rounded} />
-                        <Text text={chip.typeName.toUpperCase()} size={22} bold width={chip.width} height={44} horizAlign="center" vertAlign="center" color={typeTextColor(chip.typeName)} />
+                        <Text
+                            text={chip.typeName.toUpperCase()}
+                            size={22}
+                            bold
+                            width={chip.width}
+                            height={44}
+                            horizAlign="center"
+                            vertAlign="center"
+                            color={typeTextColor(chip.typeName)}
+                        />
                     </group>
                 )}
             </For>

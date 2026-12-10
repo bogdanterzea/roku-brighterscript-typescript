@@ -12,7 +12,9 @@ export const CARD_SIZE: [number, number] = [262, 256];
 // cells, so everything item-specific is read from props inside JSX, never captured once.
 export const PokemonCell: Component<CellRenderProps<PokemonSummary>> = props => {
     const resting = sharedEffect("card-resting", () => <effect borderRadius={24} />);
-    const ring = sharedEffect("card-ring", () => <effect borderRadius={24} borderWidth={5} borderColor={colors.pokeYellow} />);
+    const ring = sharedEffect("card-ring", () => (
+        <effect borderRadius={24} borderWidth={5} borderColor={colors.pokeYellow} />
+    ));
     const artSize = () => Math.min(props.height - 96, props.width - 40);
     const haloSize = () => artSize() - 8;
     const halo = sharedEffect(`circle-${haloSize()}`, () => <effect borderRadius={haloSize() / 2} />);
@@ -42,7 +44,14 @@ export const PokemonCell: Component<CellRenderProps<PokemonSummary>> = props => 
                 failedBitmapUri="pkg:/images/placeholder.png"
                 uri={props.item !== undefined ? urls.artwork(props.item.id) : ""}
             />
-            <Text text={props.item?.number ?? ""} size={22} bold color={colors.textFaint} translation={[22, props.height - 76]} width={props.width - 44} />
+            <Text
+                text={props.item?.number ?? ""}
+                size={22}
+                bold
+                color={colors.textFaint}
+                translation={[22, props.height - 76]}
+                width={props.width - 44}
+            />
             <Text
                 text={props.item?.title ?? "Loading…"}
                 size={28}

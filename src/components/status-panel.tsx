@@ -31,11 +31,34 @@ export function StatusPanel(props: StatusPanelProps) {
                         <poster width={160} height={160} translation={[-80, -80]} uri="pkg:/images/placeholder.png" />
                     </Match>
                 </Switch>
-                <Text text={props.message} size={34} bold width={900} translation={[-450, 96]} horizAlign="center" wrap />
-                <Text text={props.detail ?? ""} size={26} color={colors.textMuted} width={900} translation={[-450, 150]} horizAlign="center" wrap />
+                <Text
+                    text={props.message}
+                    size={34}
+                    bold
+                    width={900}
+                    translation={[-450, 96]}
+                    horizAlign="center"
+                    wrap
+                />
+                <Text
+                    text={props.detail ?? ""}
+                    size={26}
+                    color={colors.textMuted}
+                    width={900}
+                    translation={[-450, 150]}
+                    horizAlign="center"
+                    wrap
+                />
                 <Switch>
                     <Match when={props.state === "error" && props.onRetry !== undefined}>
-                        <PillButton text="Try again" width={260} translation={[-130, 250]} accent={colors.pokeRed} focusId={props.retryFocusId} onSelect={() => props.onRetry?.()} />
+                        <PillButton
+                            text="Try again"
+                            width={260}
+                            translation={[-130, 250]}
+                            accent={colors.pokeRed}
+                            focusId={props.retryFocusId}
+                            onSelect={() => props.onRetry?.()}
+                        />
                     </Match>
                 </Switch>
             </group>

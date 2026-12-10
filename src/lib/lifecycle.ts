@@ -1,6 +1,5 @@
-import { onCleanup } from "@roku-sdk/solid";
-
 import type { AnchorNodeFieldValueObject, OutputHandler } from "@roku-sdk/interfaces";
+import { onCleanup } from "@roku-sdk/solid";
 
 import type { ScreenParams } from "./screen";
 

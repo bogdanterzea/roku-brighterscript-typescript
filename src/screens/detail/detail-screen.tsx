@@ -5,7 +5,7 @@ import { createEffect, createSignal, For, on, Show } from "@roku-sdk/solid";
 import { MiniCard } from "../../components/mini-card";
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
-import { type StatusState, StatusPanel } from "../../components/status-panel";
+import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
 import { TypeChips } from "../../components/type-chips";
 import { sharedEffect } from "../../lib/effects";
@@ -14,8 +14,8 @@ import {
     errorMessage,
     type EvolutionStage,
     numberLabel,
-    POKEDEX_SIZE,
     pokeApi,
+    POKEDEX_SIZE,
     type Pokemon,
     type Species,
     urls
@@ -126,7 +126,7 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
     const haloEffect = sharedEffect("circle-280", () => <effect borderRadius={280} />);
     const halo = () => {
         const primary = pokemon()?.types[0];
-        return primary === undefined ? "0xFFFFFF14" : typeColor(primary).slice(0, 8) + "40";
+        return primary === undefined ? "0xFFFFFF14" : `${typeColor(primary).slice(0, 8)}40`;
     };
     const facts = () => {
         const current = pokemon();
@@ -166,11 +166,24 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
                     uri={shiny() ? urls.shinyArtwork(id()) : urls.artwork(id())}
                 />
                 <group translation={[820, 0]}>
-                    <Text text={pokemon()?.number ?? numberLabel(id())} size={30} bold color={colors.pokeYellow} translation={[0, 196]} />
+                    <Text
+                        text={pokemon()?.number ?? numberLabel(id())}
+                        size={30}
+                        bold
+                        color={colors.pokeYellow}
+                        translation={[0, 196]}
+                    />
                     <Text text={pokemon()?.title ?? ""} size={80} bold translation={[0, 226]} />
                     <Text text={genus()} size={30} color={colors.textMuted} translation={[0, 322]} />
                     <TypeChips types={pokemon()?.types ?? []} translation={[0, 374]} />
-                    <Text text={species()?.flavorText ?? ""} size={28} width={1000} wrap maxLines={2} translation={[0, 440]} />
+                    <Text
+                        text={species()?.flavorText ?? ""}
+                        size={28}
+                        width={1000}
+                        wrap
+                        maxLines={2}
+                        translation={[0, 440]}
+                    />
                     <For each={facts()}>
                         {(fact, index) => (
                             <group translation={[index() * 200, 540]}>
@@ -184,11 +197,19 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
                 <Show when={stages().length > 1}>
                     <group translation={[96, 790]}>
                         <Text text="EVOLUTION" size={22} bold color={colors.pokeYellow} />
-                        <FocusBoundary focusId={evolutionRegion} navigation="horizontal" initialFocus={entryEvolutionId}>
+                        <FocusBoundary
+                            focusId={evolutionRegion}
+                            navigation="horizontal"
+                            initialFocus={entryEvolutionId}
+                        >
                             <For each={stages().slice(0, MAX_EVOLUTION_CARDS)}>
                                 {(stage, index) => (
                                     <MiniCard
-                                        focusId={index() === Math.min(stages().length, MAX_EVOLUTION_CARDS) - 1 ? entryEvolutionId : undefined}
+                                        focusId={
+                                            index() === Math.min(stages().length, MAX_EVOLUTION_CARDS) - 1
+                                                ? entryEvolutionId
+                                                : undefined
+                                        }
                                         pokemonId={stage.id}
                                         title={stage.title}
                                         detail={stage.detail}
@@ -200,7 +221,13 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
                             </For>
                         </FocusBoundary>
                         <Show when={stages().length > MAX_EVOLUTION_CARDS}>
-                            <Text text={`+${stages().length - MAX_EVOLUTION_CARDS} more`} size={24} bold color={colors.textMuted} translation={[24 + MAX_EVOLUTION_CARDS * 168, 96]} />
+                            <Text
+                                text={`+${stages().length - MAX_EVOLUTION_CARDS} more`}
+                                size={24}
+                                bold
+                                color={colors.textMuted}
+                                translation={[24 + MAX_EVOLUTION_CARDS * 168, 96]}
+                            />
                         </Show>
                     </group>
                 </Show>
@@ -218,14 +245,21 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
                         translation={[820, 960]}
                         onSelect={() => void onFavorite()}
                     />
-                    <PillButton text={shiny() ? "Normal form" : "Shiny form"} width={240} translation={[1170, 960]} onSelect={() => setShiny(!shiny())} />
+                    <PillButton
+                        text={shiny() ? "Normal form" : "Shiny form"}
+                        width={240}
+                        translation={[1170, 960]}
+                        onSelect={() => setShiny(!shiny())}
+                    />
                     <PillButton text="Previous" width={190} translation={[1430, 960]} onSelect={() => moveBy(-1)} />
                     <PillButton text="Next" width={170} translation={[1640, 960]} onSelect={() => moveBy(1)} />
                 </FocusBoundary>
             </group>
             <StatusPanel
                 state={status()}
-                message={status() === "error" ? `Could not load ${numberLabel(id())}` : `Looking up ${numberLabel(id())}…`}
+                message={
+                    status() === "error" ? `Could not load ${numberLabel(id())}` : `Looking up ${numberLabel(id())}…`
+                }
                 detail={status() === "error" ? errorText() : ""}
                 translation={[0, 420]}
                 retryFocusId={retryId}

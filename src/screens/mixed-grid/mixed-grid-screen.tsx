@@ -3,10 +3,10 @@ import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-t
 import { createSignal, For, onMount } from "@roku-sdk/solid";
 
 import { ScreenHeader } from "../../components/screen-header";
-import { type StatusState, StatusPanel } from "../../components/status-panel";
+import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
 import { clock, useAlive, useHost } from "../../lib/lifecycle";
-import { errorMessage, POKEDEX_SIZE, pokeApi, type PokemonSummary, urls } from "../../lib/poke";
+import { errorMessage, pokeApi, POKEDEX_SIZE, type PokemonSummary, urls } from "../../lib/poke";
 import { screenDescriptor } from "../../lib/screen";
 import { colors, formatMs } from "../../lib/theme";
 
@@ -45,7 +45,9 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
                 firstPaintMs = sinceOpen();
                 setStatus("hidden");
             }
-            setMetrics(`${items().length} ContentNodes built in TypeScript  ·  first paint ${formatMs(firstPaintMs)}  ·  last page ${formatMs(timing.networkMs)}`);
+            setMetrics(
+                `${items().length} ContentNodes built in TypeScript  ·  first paint ${formatMs(firstPaintMs)}  ·  last page ${formatMs(timing.networkMs)}`
+            );
         } catch (error) {
             if (!alive()) return;
             if (items().length === 0) {
@@ -66,14 +68,26 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
     const content = (
         <contentNode>
             <For each={items()}>
-                {item => <contentNode id={String(item.id)} title={item.title} shortDescriptionLine1={item.number} hdPosterUrl={urls.artwork(item.id)} />}
+                {item => (
+                    <contentNode
+                        id={String(item.id)}
+                        title={item.title}
+                        shortDescriptionLine1={item.number}
+                        hdPosterUrl={urls.artwork(item.id)}
+                    />
+                )}
             </For>
         </contentNode>
     );
 
     return (
         <group>
-            <ScreenHeader lang="hybrid" title="Mixed grid" subtitle="A TypeScript screen driving a native MarkupGrid whose cells are BrighterScript" metrics={metrics()} />
+            <ScreenHeader
+                lang="hybrid"
+                title="Mixed grid"
+                subtitle="A TypeScript screen driving a native MarkupGrid whose cells are BrighterScript"
+                metrics={metrics()}
+            />
             <markupGrid
                 onItemFocused={(index: number) => {
                     if (index >= items().length - PREFETCH_DISTANCE) void loadNextPage();
@@ -104,7 +118,12 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
                     void loadNextPage();
                 }}
             />
-            <Text text="Cells: brighterscript/components/widgets/PokemonCard  ·  data, paging and navigation: TypeScript" size={22} color={colors.textFaint} translation={[109, 1046]} />
+            <Text
+                text="Cells: brighterscript/components/widgets/PokemonCard  ·  data, paging and navigation: TypeScript"
+                size={22}
+                color={colors.textFaint}
+                translation={[109, 1046]}
+            />
         </group>
     );
 }

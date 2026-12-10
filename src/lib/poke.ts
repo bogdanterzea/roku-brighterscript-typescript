@@ -114,8 +114,8 @@ export function title(name: string): string {
 
 export function numberLabel(id: number): string {
     let digits = String(id);
-    while (digits.length < 3) digits = "0" + digits;
-    return "#" + digits;
+    while (digits.length < 3) digits = `0${digits}`;
+    return `#${digits}`;
 }
 
 const statLabels: Record<string, string> = {
@@ -300,7 +300,10 @@ async function fetchAndShape<T>(url: string, shape: (json: unknown) => T): Promi
         const parseStarted = performance.now();
         // Not response.json(): on a body that is not JSON the firmware throws outside the promise.
         const data = shape(JSON.parse(text) as unknown);
-        return { data, timing: { networkMs, parseMs: performance.now() - parseStarted, chars: text.length, fromCache: false } };
+        return {
+            data,
+            timing: { networkMs, parseMs: performance.now() - parseStarted, chars: text.length, fromCache: false }
+        };
     } catch (error) {
         if (isAbort(error)) throw new Error("The request timed out");
         throw error;

@@ -26,7 +26,14 @@ function StatRow(props: { stat: Stat; y: number }) {
             <Text text={props.stat.label} size={24} color={colors.textMuted} />
             <Text text={String(props.stat.value)} size={24} bold width={60} horizAlign="right" translation={[130, 0]} />
             <rectangle translation={[220, 9]} width={BAR_WIDTH} height={14} color="0xFFFFFF14" effect={rounded} />
-            <rectangle ref={node => setBar(node as DomNode)} translation={[220, 9]} width={0} height={14} color={statColor(props.stat.value)} effect={rounded} />
+            <rectangle
+                ref={node => setBar(node as DomNode)}
+                translation={[220, 9]}
+                width={0}
+                height={14}
+                color={statColor(props.stat.value)}
+                effect={rounded}
+            />
             {/* A new row mounts at width 0, and writing targetValue starts the tween. */}
             <Tween targetNode={bar} field="width" targetValue={target()} duration={0.8} easeFunction="outCubic" />
         </group>
@@ -37,7 +44,13 @@ export function StatBars(props: { stats: Stat[]; total: number; translation: [nu
     return (
         <group translation={props.translation}>
             <For each={props.stats}>{(stat, index) => <StatRow stat={stat} y={index() * 38} />}</For>
-            <Text text={props.total > 0 ? `TOTAL  ${props.total}` : ""} size={22} bold color={colors.textFaint} translation={[BAR_WIDTH + 250, 0]} />
+            <Text
+                text={props.total > 0 ? `TOTAL  ${props.total}` : ""}
+                size={22}
+                bold
+                color={colors.textFaint}
+                translation={[BAR_WIDTH + 250, 0]}
+            />
         </group>
     );
 }

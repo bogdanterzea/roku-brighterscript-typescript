@@ -92,11 +92,17 @@ function AboutContent(props: { inputs: Inputs }) {
         const app = getAppInfo();
         const monitor = memory();
         return [
-            ["Version", app ? `${app.title} ${app.version}  ·  ${app.isDev ? "Sideloaded" : "From the store"}` : "unavailable"],
+            [
+                "Version",
+                app ? `${app.title} ${app.version}  ·  ${app.isDev ? "Sideloaded" : "From the store"}` : "unavailable"
+            ],
             ["This screen", "TypeScript on Hermes, off the render thread"],
             ["Memory used", monitor ? `${monitor.getMemoryLimitPercent()}% of the app's limit` : "…"],
             ["Launch params", describeParams(launchParams() as Record<string, unknown>)],
-            ["API requests", `${apiStats.requests} asked  ·  ${apiStats.network} network  ·  ${apiStats.cacheHits} cached  ·  ${apiStats.joined} joined`],
+            [
+                "API requests",
+                `${apiStats.requests} asked  ·  ${apiStats.network} network  ·  ${apiStats.cacheHits} cached  ·  ${apiStats.joined} joined`
+            ],
             ["API failures", String(apiStats.failures)],
             ["Script heap", heapSummary(monitor)]
         ];
@@ -108,7 +114,9 @@ function AboutContent(props: { inputs: Inputs }) {
             // A fresh offset each time keeps this a real network round trip instead of a cache hit.
             const { data, timing } = await pokeApi.list(Math.floor(Math.random() * 900), 1);
             if (!alive()) return;
-            setCheck(`PokeAPI answered in ${formatMs(timing.networkMs)}  ·  parse ${formatMs(timing.parseMs)}  ·  ${data.total} Pokémon`);
+            setCheck(
+                `PokeAPI answered in ${formatMs(timing.networkMs)}  ·  parse ${formatMs(timing.parseMs)}  ·  ${data.total} Pokémon`
+            );
             setMetrics(`PokeAPI round trip ${formatMs(timing.networkMs)}`);
         } catch (error) {
             if (alive()) setCheck(`PokeAPI unreachable: ${errorMessage(error)}`);
@@ -132,11 +140,29 @@ function AboutContent(props: { inputs: Inputs }) {
 
     return (
         <group>
-            <ScreenHeader title="Device & app" subtitle="getDeviceInfo, getAppInfo, getAppMemoryMonitor and the client's counters" metrics={metrics()} />
+            <ScreenHeader
+                title="Device & app"
+                subtitle="getDeviceInfo, getAppInfo, getAppMemoryMonitor and the client's counters"
+                metrics={metrics()}
+            />
             <InfoCard title="THIS ROKU" rows={deviceRows(memory())} x={96} />
             <InfoCard title="THIS APP" rows={appRows()} x={984} />
-            <PillButton focusId={checkId} text="Check PokeAPI" width={340} translation={[96, 924]} onSelect={() => void runCheck()} />
-            <Text text={check()} size={28} color={colors.textMuted} translation={[470, 924]} width={1350} height={64} vertAlign="center" />
+            <PillButton
+                focusId={checkId}
+                text="Check PokeAPI"
+                width={340}
+                translation={[96, 924]}
+                onSelect={() => void runCheck()}
+            />
+            <Text
+                text={check()}
+                size={28}
+                color={colors.textMuted}
+                translation={[470, 924]}
+                width={1350}
+                height={64}
+                vertAlign="center"
+            />
         </group>
     );
 }

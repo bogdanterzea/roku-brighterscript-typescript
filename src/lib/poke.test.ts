@@ -1,6 +1,15 @@
 /// <reference types="jest" />
 
-import { idFromUrl, numberLabel, shapeEvolution, shapeList, shapePokemon, shapeSpecies, shapeType, title } from "./poke";
+import {
+    idFromUrl,
+    numberLabel,
+    shapeEvolution,
+    shapeList,
+    shapePokemon,
+    shapeSpecies,
+    shapeType,
+    title
+} from "./poke";
 
 const ref = (name: string, path: string) => ({ name, url: `https://pokeapi.co/api/v2/${path}/` });
 
@@ -103,7 +112,9 @@ describe("shapeEvolution", () => {
                 evolves_to: [
                     {
                         species: ref("vaporeon", "pokemon-species/134"),
-                        evolution_details: [{ item: ref("water-stone", "item/84"), trigger: ref("use-item", "evolution-trigger/3") }],
+                        evolution_details: [
+                            { item: ref("water-stone", "item/84"), trigger: ref("use-item", "evolution-trigger/3") }
+                        ],
                         evolves_to: []
                     },
                     {
@@ -126,7 +137,10 @@ describe("shapeType", () => {
     it("lists the type's Pokémon without alternate forms", () => {
         const roster = shapeType({
             name: "fire",
-            pokemon: [{ pokemon: ref("charmander", "pokemon/4") }, { pokemon: ref("charizard-mega-x", "pokemon/10034") }]
+            pokemon: [
+                { pokemon: ref("charmander", "pokemon/4") },
+                { pokemon: ref("charizard-mega-x", "pokemon/10034") }
+            ]
         });
         expect(roster.title).toBe("Fire");
         expect(roster.items.map(item => item.id)).toEqual([4]);

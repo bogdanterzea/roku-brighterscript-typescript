@@ -5,9 +5,9 @@ import { createSignal, onMount } from "@roku-sdk/solid";
 
 import { CARD_SIZE, pokemonCell } from "../../components/pokemon-cell";
 import { ScreenHeader } from "../../components/screen-header";
-import { type StatusState, StatusPanel } from "../../components/status-panel";
+import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { clock, useAlive, useHost } from "../../lib/lifecycle";
-import { errorMessage, POKEDEX_SIZE, pokeApi, type PokemonSummary, type Timing } from "../../lib/poke";
+import { errorMessage, pokeApi, POKEDEX_SIZE, type PokemonSummary, type Timing } from "../../lib/poke";
 import { screenDescriptor } from "../../lib/screen";
 import { formatMs } from "../../lib/theme";
 

@@ -60,10 +60,16 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
                     // Base HP alone ends a fight in two hits, so the arena scales it up.
                     const total = stat("hp") * 3;
                     setTitle(data.title);
-                    setHalo(data.types[0] === undefined ? "0xFFFFFF14" : typeColor(data.types[0]).slice(0, 8) + "40");
+                    setHalo(data.types[0] === undefined ? "0xFFFFFF14" : `${typeColor(data.types[0]).slice(0, 8)}40`);
                     setMaxHp(total);
                     setHp(total);
-                    outputs.ready({ title: data.title, hp: total, attack: stat("attack"), defense: stat("defense"), speed: stat("speed") });
+                    outputs.ready({
+                        title: data.title,
+                        hp: total,
+                        attack: stat("attack"),
+                        defense: stat("defense"),
+                        speed: stat("speed")
+                    });
                 });
             }
         )
@@ -92,10 +98,13 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
                 outputs.hp(remaining);
                 SHAKE.forEach((position, index) => {
                     timers.push(
-                        setTimeout(() => {
-                            setArtPosition(position);
-                            setArtOpacity(index % 2 === 0 && index < SHAKE.length - 1 ? 0.3 : 1);
-                        }, (index + 1) * 90)
+                        setTimeout(
+                            () => {
+                                setArtPosition(position);
+                                setArtOpacity(index % 2 === 0 && index < SHAKE.length - 1 ? 0.3 : 1);
+                            },
+                            (index + 1) * 90
+                        )
                     );
                 });
             },
@@ -103,7 +112,13 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
         )
     );
 
-    createEffect(on(() => inputs.ping ?? 0, ping => outputs.pong(ping), { defer: true }));
+    createEffect(
+        on(
+            () => inputs.ping ?? 0,
+            ping => outputs.pong(ping),
+            { defer: true }
+        )
+    );
 
     const barColor = () => {
         if (hp() * 4 < maxHp()) return colors.danger;
@@ -132,9 +147,29 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
             <Text text="TYPESCRIPT" size={20} bold width={210} height={40} horizAlign="center" vertAlign="center" />
             <Text text={title()} size={44} bold translation={[0, 560]} width={700} horizAlign="center" />
             <rectangle translation={[100, 630]} width={BAR_WIDTH} height={20} color="0xFFFFFF1F" effect={bar} />
-            <rectangle ref={node => setFill(node as DomNode)} translation={[100, 630]} width={BAR_WIDTH} height={20} color={barColor()} effect={bar} />
-            <Text text={`HP ${hp()} / ${maxHp()}`} size={26} color={colors.textMuted} translation={[0, 664]} width={700} horizAlign="center" />
-            <Tween targetNode={fill} field="width" targetValue={maxHp() > 0 ? (hp() / maxHp()) * BAR_WIDTH : BAR_WIDTH} duration={0.6} easeFunction="outCubic" />
+            <rectangle
+                ref={node => setFill(node as DomNode)}
+                translation={[100, 630]}
+                width={BAR_WIDTH}
+                height={20}
+                color={barColor()}
+                effect={bar}
+            />
+            <Text
+                text={`HP ${hp()} / ${maxHp()}`}
+                size={26}
+                color={colors.textMuted}
+                translation={[0, 664]}
+                width={700}
+                horizAlign="center"
+            />
+            <Tween
+                targetNode={fill}
+                field="width"
+                targetValue={maxHp() > 0 ? (hp() / maxHp()) * BAR_WIDTH : BAR_WIDTH}
+                duration={0.6}
+                easeFunction="outCubic"
+            />
             <Tween
                 targetNode={art}
                 field="translation"

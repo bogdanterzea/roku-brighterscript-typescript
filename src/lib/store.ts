@@ -17,7 +17,13 @@ export interface Settings {
     types: string[];
 }
 
-const defaultSettings: Settings = { artwork: "official", sort: "number", autoplayHero: true, showPerf: true, types: [] };
+const defaultSettings: Settings = {
+    artwork: "official",
+    sort: "number",
+    autoplayHero: true,
+    showPerf: true,
+    types: []
+};
 
 async function section() {
     const registry = await getRegistry();

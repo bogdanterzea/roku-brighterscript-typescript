@@ -22,13 +22,43 @@ export function ScreenHeader(props: ScreenHeaderProps) {
     return (
         <group>
             <Text text={props.title} size={56} bold translation={[96, 52]} />
-            <rectangle translation={[98, 128]} width={BADGE_WIDTH} height={40} color={props.lang === "hybrid" ? colors.hybrid : colors.typescript} effect={pill} />
-            <Text text={props.lang === "hybrid" ? "HYBRID" : "TYPESCRIPT"} size={20} bold translation={[98, 128]} width={BADGE_WIDTH} height={40} horizAlign="center" vertAlign="center" />
-            <Text text={props.subtitle} size={24} color={colors.textMuted} translation={[98 + BADGE_WIDTH + 18, 128]} height={40} vertAlign="center" />
+            <rectangle
+                translation={[98, 128]}
+                width={BADGE_WIDTH}
+                height={40}
+                color={props.lang === "hybrid" ? colors.hybrid : colors.typescript}
+                effect={pill}
+            />
+            <Text
+                text={props.lang === "hybrid" ? "HYBRID" : "TYPESCRIPT"}
+                size={20}
+                bold
+                translation={[98, 128]}
+                width={BADGE_WIDTH}
+                height={40}
+                horizAlign="center"
+                vertAlign="center"
+            />
+            <Text
+                text={props.subtitle}
+                size={24}
+                color={colors.textMuted}
+                translation={[98 + BADGE_WIDTH + 18, 128]}
+                height={40}
+                vertAlign="center"
+            />
             <Show when={(props.metrics ?? "") !== ""}>
                 <group translation={[1824 - metricsWidth(), 60]}>
                     <rectangle width={metricsWidth()} height={52} color={colors.chip} effect={chip} />
-                    <Text text={props.metrics ?? ""} size={22} color={colors.textMuted} width={metricsWidth()} height={52} horizAlign="center" vertAlign="center" />
+                    <Text
+                        text={props.metrics ?? ""}
+                        size={22}
+                        color={colors.textMuted}
+                        width={metricsWidth()}
+                        height={52}
+                        horizAlign="center"
+                        vertAlign="center"
+                    />
                 </group>
             </Show>
         </group>
