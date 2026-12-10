@@ -1,6 +1,6 @@
 import { Show } from "@roku-sdk/solid";
 
-import { sharedEffect } from "../lib/effects";
+import { roundedEffect } from "../lib/effects";
 import { colors } from "../lib/theme";
 import { estimateTextWidth } from "./metrics";
 import { Text } from "./text";
@@ -16,8 +16,8 @@ const BADGE_WIDTH = 168;
 
 // The TypeScript twin of brighterscript/components/widgets/ScreenHeader.
 export function ScreenHeader(props: ScreenHeaderProps) {
-    const pill = sharedEffect("pill-20", () => <effect borderRadius={20} />);
-    const chip = sharedEffect("pill-26", () => <effect borderRadius={26} />);
+    const pill = roundedEffect(20);
+    const chip = roundedEffect(26);
     const metricsWidth = () => estimateTextWidth(props.metrics ?? "", 22) + 48;
     return (
         <group>

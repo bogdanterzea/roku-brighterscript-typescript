@@ -1,18 +1,14 @@
-import { RootFocusBoundary, useFocusable, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { useFocusable, useFocusActions } from "@roku-sdk/navigation";
 import { createSignal, For, onMount } from "@roku-sdk/solid";
 
 import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
-import { clock, useAlive, useHost } from "../../lib/lifecycle";
+import { clock, formatMs } from "../../lib/format";
+import { useAlive, useHost } from "../../lib/lifecycle";
 import { errorMessage, pokeApi, POKEDEX_SIZE, type PokemonSummary, urls } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
-import { colors, formatMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsMixedGridScreen");
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
+import { defineScreen, type ScreenProps } from "../../lib/screen";
+import { colors } from "../../lib/theme";
 
 const PAGE_SIZE = 60;
 const PREFETCH_DISTANCE = 18;
@@ -22,7 +18,7 @@ const retryId: object = {};
 // TypeScript components cannot be the items of a native list: MarkupGrid instantiates its
 // itemComponentName itself, on the render thread. So this TypeScript screen owns the grid,
 // its data and its paging, and each cell is the BrighterScript PokemonCard compiled by bsc.
-function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
+function MixedGrid(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
@@ -139,15 +135,4 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
     );
 }
 
-const TsMixedGridScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={gridId}
-    >
-        <MixedGrid inputs={inputs} outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsMixedGridScreen);
+export default defineScreen("TsMixedGridScreen", { initialFocus: gridId }, MixedGrid);

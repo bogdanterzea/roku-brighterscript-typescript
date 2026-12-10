@@ -1,18 +1,15 @@
 import { type AnimationRef, type AnimationState, Tween } from "@roku-sdk/components";
 import type { DomNode } from "@roku-sdk/interfaces";
-import { FocusBoundary, type NavigationMap, onPress, RootFocusBoundary, useFocusable } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { FocusBoundary, type NavigationMap, onPress, useFocusable } from "@roku-sdk/navigation";
 import { type Accessor, createEffect, createSignal, type JSX, on, onCleanup } from "@roku-sdk/solid";
 
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
-import { sharedEffect } from "../../lib/effects";
-import { clock } from "../../lib/lifecycle";
-import { screenDescriptor } from "../../lib/screen";
-import { colors, formatMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsMotionScreen");
+import { ringEffect, roundedEffect } from "../../lib/effects";
+import { clock, formatMs } from "../../lib/format";
+import { defineScreen } from "../../lib/screen";
+import { colors } from "../../lib/theme";
 
 type Point = [number, number];
 
@@ -147,11 +144,9 @@ function useTweenReplay<T>(run: Accessor<number>, from: T, to: T, onStart?: () =
 
 function MotionTile(props: { index: number; focusId: object; onReplay: () => void; children: JSX.Element }) {
     const { ref, isFocused } = useFocusable({ focusId: props.focusId, onKey: { OK: onPress(() => props.onReplay()) } });
-    const resting = sharedEffect("tile-24", () => <effect borderRadius={24} />);
-    const ring = sharedEffect("tile-24-ring", () => (
-        <effect borderRadius={24} borderWidth={4} borderColor={colors.pokeYellow} />
-    ));
-    const stage = sharedEffect("stage-18", () => <effect borderRadius={18} />);
+    const resting = roundedEffect(24);
+    const ring = ringEffect(24, 4, colors.pokeYellow);
+    const stage = roundedEffect(18);
     const tile = () => TILES[props.index];
     return (
         <group
@@ -194,7 +189,7 @@ function SlideDemo(props: DemoProps) {
     const finish = finishWatcher(props);
     const [ball, setBall] = createSignal<DomNode | undefined>(undefined);
     const slide = useTweenReplay(props.run, SLIDE_START, SLIDE_END);
-    const rail = sharedEffect("rail-2", () => <effect borderRadius={2} />);
+    const rail = roundedEffect(2);
     return (
         <>
             <rectangle translation={[40, 196]} width={328} height={4} color="0xFFFFFF1A" effect={rail} />
@@ -272,7 +267,7 @@ function SpinDemo(props: DemoProps) {
 
 function ColourDemo(props: DemoProps) {
     const finish = finishWatcher(props);
-    const swatch = sharedEffect("swatch-28", () => <effect borderRadius={28} />);
+    const swatch = roundedEffect(28);
     return (
         <>
             <rectangle
@@ -381,7 +376,7 @@ function RaceDemo(props: DemoProps) {
     // The bounce runner starts on the same turn as the two Tweens, after their snap back.
     const linear = useTweenReplay<Point>(props.run, [RACE_START_X, 46], [RACE_END_X, 46], () => bounce?.start());
     const cubic = useTweenReplay<Point>(props.run, [RACE_START_X, 111], [RACE_END_X, 111]);
-    const dot = sharedEffect("circle-14", () => <effect borderRadius={14} />);
+    const dot = roundedEffect(14);
     return (
         <>
             <Text
@@ -547,16 +542,8 @@ function MotionContent() {
     );
 }
 
-const TsMotionScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={playAllId}
-        navigationMap={rootNavigation}
-    >
-        <MotionContent />
-    </RootFocusBoundary>
+export default defineScreen(
+    "TsMotionScreen",
+    { initialFocus: playAllId, navigationMap: rootNavigation },
+    MotionContent
 );
-
-export default defineAnchorNode(descriptor, TsMotionScreen);

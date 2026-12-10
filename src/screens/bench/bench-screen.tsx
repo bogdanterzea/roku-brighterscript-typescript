@@ -1,20 +1,17 @@
-import { RootFocusBoundary, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { useFocusActions } from "@roku-sdk/navigation";
 import { getAppInfo } from "@roku-sdk/runtime/app-info";
 import { createSignal, For, onMount } from "@roku-sdk/solid";
 
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
-import { sharedEffect } from "../../lib/effects";
+import { roundedEffect } from "../../lib/effects";
+import { clock, formatMs } from "../../lib/format";
 import { useAlive, useHost } from "../../lib/lifecycle";
 import { errorMessage, pokeApi } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
+import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { readJson, writeJson } from "../../lib/store";
-import { colors, formatMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsBenchScreen");
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
+import { colors } from "../../lib/theme";
 
 const NODE_COUNT = 500;
 const JSON_OBJECTS = 2000;
@@ -111,7 +108,7 @@ function resultsOf(saved: unknown): Results {
 // ---- the CPU workloads (BsBenchScreen.bs runs the same ones) ----
 
 function benchJson(): BenchResult {
-    const started = performance.now();
+    const elapsed = clock();
     const pokemon = [];
     for (let i = 0; i < JSON_OBJECTS; i++) {
         pokemon.push({
@@ -137,7 +134,7 @@ function benchJson(): BenchResult {
         const parsed: unknown = JSON.parse(text);
         if (Array.isArray(parsed)) chars = text.length;
     }
-    return { ms: performance.now() - started, detail: `${chars} chars` };
+    return { ms: elapsed(), detail: `${chars} chars` };
 }
 
 function benchSort(): BenchResult {
@@ -149,10 +146,10 @@ function benchSort(): BenchResult {
         for (let j = 0; j < 8; j++) word += letters.charAt(Math.floor(Math.random() * 26));
         words.push(word);
     }
-    const started = performance.now();
+    const elapsed = clock();
     numbers.sort((left, right) => left - right);
     words.sort();
-    return { ms: performance.now() - started, detail: "" };
+    return { ms: elapsed(), detail: "" };
 }
 
 function fibonacci(n: number): number {
@@ -160,16 +157,16 @@ function fibonacci(n: number): number {
 }
 
 function benchFib(): BenchResult {
-    const started = performance.now();
+    const elapsed = clock();
     const result = fibonacci(FIB_INPUT);
-    return { ms: performance.now() - started, detail: `= ${result}` };
+    return { ms: elapsed(), detail: `= ${result}` };
 }
 
 function benchStrings(): BenchResult {
-    const started = performance.now();
+    const elapsed = clock();
     let text = "";
     for (let i = 0; i < STRING_APPENDS; i++) text += NAME_PARTS[i % 10];
-    return { ms: performance.now() - started, detail: `${text.length} chars` };
+    return { ms: elapsed(), detail: `${text.length} chars` };
 }
 
 function freshIds(count: number): number[] {
@@ -226,7 +223,7 @@ function ResultCell(props: {
     );
 }
 
-function BenchContent(props: { outputs: Outputs }) {
+function BenchContent(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
@@ -265,27 +262,27 @@ function BenchContent(props: { outputs: Outputs }) {
     };
 
     const benchNodes = async (): Promise<BenchResult> => {
-        const started = performance.now();
+        const elapsed = clock();
         setRects(NODE_INDICES);
-        let jsMs = performance.now() - started;
+        let jsMs = elapsed();
         await renderThreadApplied();
-        const clearing = performance.now();
+        const clearing = clock();
         setRects([]);
-        jsMs += performance.now() - clearing;
+        jsMs += clearing();
         await renderThreadApplied();
-        return { ms: performance.now() - started, detail: `JS ${Math.round(jsMs)} ms` };
+        return { ms: elapsed(), detail: `JS ${Math.round(jsMs)} ms` };
     };
 
     const benchFields = async (): Promise<BenchResult> => {
-        const started = performance.now();
+        const elapsed = clock();
         for (let i = 1; i <= FIELD_WRITES; i++) setFieldWidth(i);
-        const jsMs = performance.now() - started;
+        const jsMs = elapsed();
         await renderThreadApplied();
-        return { ms: performance.now() - started, detail: `JS ${Math.round(jsMs)} ms` };
+        return { ms: elapsed(), detail: `JS ${Math.round(jsMs)} ms` };
     };
 
     const benchNetwork = async (): Promise<BenchResult> => {
-        const started = performance.now();
+        const elapsed = clock();
         const outcomes = await Promise.all(
             freshIds(NETWORK_REQUESTS).map(id =>
                 pokeApi.pokemon(id).then(
@@ -297,7 +294,7 @@ function BenchContent(props: { outputs: Outputs }) {
         const failed = outcomes.filter(outcome => outcome === "failed").length;
         const cached = outcomes.filter(outcome => outcome === "cached").length;
         const detail = failed > 0 ? `${failed} failed` : cached > 0 ? `${cached} from cache` : "";
-        return { ms: performance.now() - started, detail };
+        return { ms: elapsed(), detail };
     };
 
     const workloads: Record<string, () => BenchResult | Promise<BenchResult>> = {
@@ -327,7 +324,7 @@ function BenchContent(props: { outputs: Outputs }) {
             return;
         }
         running = true;
-        const started = performance.now();
+        const elapsed = clock();
         setQueued(keys);
         try {
             for (const key of keys) {
@@ -348,7 +345,7 @@ function BenchContent(props: { outputs: Outputs }) {
                 setResults(previous => ({ ...previous, [key]: result }));
                 await save();
             }
-            if (keys.length > 1) setTotal(Math.round(performance.now() - started));
+            if (keys.length > 1) setTotal(Math.round(elapsed()));
             await save();
         } catch (error) {
             if (alive()) host.toast(`The results were not saved: ${errorMessage(error)}`);
@@ -375,7 +372,7 @@ function BenchContent(props: { outputs: Outputs }) {
 
     const focusedIndex = () => buttonIds.indexOf(focus.focusedId() ?? {});
     const stateOf = (key: string) => (current() === key ? "running" : queued().includes(key) ? "queued" : "idle");
-    const highlight = sharedEffect("radius-16", () => <effect borderRadius={16} />);
+    const highlight = roundedEffect(16);
     const headings: [string, number, number, "left" | "right"][] = [
         ["BENCHMARK", 0, 600, "left"],
         ["WORKLOAD", 620, 280, "left"],
@@ -495,17 +492,4 @@ function BenchContent(props: { outputs: Outputs }) {
     );
 }
 
-const TsBenchScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={runAllId}
-        // Documented as the default, but an omitted axis turns directional navigation off.
-        navigation="vertical"
-    >
-        <BenchContent outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsBenchScreen);
+export default defineScreen("TsBenchScreen", { initialFocus: runAllId, navigation: "vertical" }, BenchContent);

@@ -1,19 +1,16 @@
-import { onPress, RootFocusBoundary, useFocusable } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { onPress, useFocusable } from "@roku-sdk/navigation";
 import { createSignal, For, type JSX, onMount, Show } from "@roku-sdk/solid";
 
 import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
 import { TypeChips } from "../../components/type-chips";
-import { sharedEffect } from "../../lib/effects";
+import { ringEffect, roundedEffect } from "../../lib/effects";
+import { clock, formatPreciseMs } from "../../lib/format";
 import { useAlive } from "../../lib/lifecycle";
 import { title, urls } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
+import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { readSettings, saveSettings, type Settings } from "../../lib/store";
 import { colors, fonts } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsListsScreen");
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
 
 const PREVIEW_ID = 25;
 const SELECTED_MARK = "  ✓";
@@ -51,8 +48,6 @@ const COLUMN_COUNT = 3;
 
 const columnStripId: object = {};
 
-const formatTenths = (ms: number) => `${(Math.floor(ms * 10) / 10).toFixed(1)} ms`;
-
 function artworkUrl(style: string): string {
     if (style === "home") return urls.homeArtwork(PREVIEW_ID);
     if (style === "sprite") return urls.sprite(PREVIEW_ID);
@@ -67,10 +62,8 @@ function typesSummary(types: string[]): string {
 }
 
 function Column(props: { x: number; heading: string; focused: boolean; children: JSX.Element }) {
-    const plain = sharedEffect("rounded-28", () => <effect borderRadius={28} />);
-    const ringed = sharedEffect("rounded-28-focus-ring", () => (
-        <effect borderRadius={28} borderWidth={3} borderColor={colors.pokeYellow} />
-    ));
+    const plain = roundedEffect(28);
+    const ringed = ringEffect(28, 3, colors.pokeYellow);
     return (
         <group translation={[props.x, 214]}>
             <rectangle width={400} height={800} color={colors.surface} effect={props.focused ? ringed : plain} />
@@ -87,8 +80,8 @@ function Column(props: { x: number; heading: string; focused: boolean; children:
 }
 
 function PreviewCard(props: { settings: Settings }) {
-    const panel = sharedEffect("rounded-28", () => <effect borderRadius={28} />);
-    const artPanel = sharedEffect("rounded-24", () => <effect borderRadius={24} />);
+    const panel = roundedEffect(28);
+    const artPanel = roundedEffect(24);
     const artworkLabel = () =>
         ARTWORK_OPTIONS.find(option => option.key === props.settings.artwork)?.label ?? ARTWORK_OPTIONS[0].label;
     const sortLabel = () =>
@@ -121,7 +114,7 @@ function PreviewCard(props: { settings: Settings }) {
     );
 }
 
-function ListsContent(props: { inputs: Inputs }) {
+function ListsContent(props: ScreenProps) {
     const alive = useAlive();
     const [settings, setSettings] = createSignal<Settings | undefined>(undefined);
     const [column, setColumn] = createSignal(0);
@@ -142,10 +135,10 @@ function ListsContent(props: { inputs: Inputs }) {
     });
 
     const load = async () => {
-        const started = performance.now();
+        const elapsed = clock();
         const saved = await readSettings();
         if (!alive()) return;
-        setMetrics(`Read from registry in ${formatTenths(performance.now() - started)}`);
+        setMetrics(`Read from registry in ${formatPreciseMs(elapsed())}`);
         setSettings(saved);
     };
     onMount(() => void load());
@@ -155,9 +148,9 @@ function ListsContent(props: { inputs: Inputs }) {
         if (current === undefined) return;
         const next = { ...current, ...change };
         setSettings(next);
-        const started = performance.now();
+        const elapsed = clock();
         await saveSettings(next);
-        if (alive()) setMetrics(`Saved to registry in ${formatTenths(performance.now() - started)}`);
+        if (alive()) setMetrics(`Saved to registry in ${formatPreciseMs(elapsed())}`);
     };
 
     const types = () => settings()?.types ?? [];
@@ -187,86 +180,98 @@ function ListsContent(props: { inputs: Inputs }) {
                 metrics={metrics()}
             />
             <group ref={ref} />
-            <Show when={settings() !== undefined}>
-                <Column x={96} heading="SORT POKÉDEX BY" focused={column() === 0}>
-                    <labelList
-                        onItemSelected={index => void update({ sort: SORT_OPTIONS[index].key })}
-                        translation={[20, 76]}
-                        itemSize={[360, 64]}
-                        itemSpacing={[0, 4]}
-                        numRows={3}
-                        vertFocusAnimationStyle="floatingFocus"
-                        color={colors.text}
-                        focusedColor={colors.textOnFocus}
-                        font={listFont}
-                        focusedFont={listFocusedFont}
-                        focusBitmapBlendColor={colors.pokeYellow}
-                        focusFootprintBlendColor="0xFFFFFF33"
-                        content={
-                            <contentNode>
-                                <For each={SORT_OPTIONS}>
-                                    {/* A LabelList has no selected state of its own, so the chosen sort carries a check mark. */}
-                                    {option => (
-                                        <contentNode
-                                            title={option.key === sort() ? option.label + SELECTED_MARK : option.label}
-                                        />
-                                    )}
-                                </For>
-                            </contentNode>
-                        }
-                        gainFocus={listHasFocus(0)}
-                    />
-                </Column>
-                <Column x={520} heading="FAVORITE TYPES" focused={column() === 1}>
-                    <checkList
-                        onItemSelected={index => toggleType(TYPE_NAMES[index])}
-                        translation={[20, 76]}
-                        itemSize={[360, 64]}
-                        itemSpacing={[0, 4]}
-                        numRows={10}
-                        vertFocusAnimationStyle="floatingFocus"
-                        checkOnSelect={false}
-                        color={colors.text}
-                        focusedColor={colors.textOnFocus}
-                        font={listFont}
-                        focusedFont={listFocusedFont}
-                        focusBitmapBlendColor={colors.pokeYellow}
-                        focusFootprintBlendColor="0xFFFFFF33"
-                        content={
-                            <contentNode>
-                                <For each={TYPE_NAMES}>{typeName => <contentNode title={title(typeName)} />}</For>
-                            </contentNode>
-                        }
-                        checkedState={TYPE_NAMES.map(typeName => types().includes(typeName))}
-                        gainFocus={listHasFocus(1)}
-                    />
-                </Column>
-                <Column x={944} heading="ARTWORK STYLE" focused={column() === 2}>
-                    <radioButtonList
-                        onItemSelected={index => void update({ artwork: ARTWORK_OPTIONS[index].key })}
-                        translation={[20, 76]}
-                        itemSize={[360, 64]}
-                        itemSpacing={[0, 4]}
-                        numRows={3}
-                        vertFocusAnimationStyle="floatingFocus"
-                        checkOnSelect={false}
-                        color={colors.text}
-                        focusedColor={colors.textOnFocus}
-                        font={listFont}
-                        focusedFont={listFocusedFont}
-                        focusBitmapBlendColor={colors.pokeYellow}
-                        focusFootprintBlendColor="0xFFFFFF33"
-                        content={
-                            <contentNode>
-                                <For each={ARTWORK_OPTIONS}>{option => <contentNode title={option.label} />}</For>
-                            </contentNode>
-                        }
-                        checkedItem={artworkIndex()}
-                        gainFocus={listHasFocus(2)}
-                    />
-                </Column>
+            <Show when={settings()}>
+                {loaded => (
+                    <>
+                        <Column x={96} heading="SORT POKÉDEX BY" focused={column() === 0}>
+                            <labelList
+                                onItemSelected={index => void update({ sort: SORT_OPTIONS[index].key })}
+                                translation={[20, 76]}
+                                itemSize={[360, 64]}
+                                itemSpacing={[0, 4]}
+                                numRows={3}
+                                vertFocusAnimationStyle="floatingFocus"
+                                color={colors.text}
+                                focusedColor={colors.textOnFocus}
+                                font={listFont}
+                                focusedFont={listFocusedFont}
+                                focusBitmapBlendColor={colors.pokeYellow}
+                                focusFootprintBlendColor="0xFFFFFF33"
+                                content={
+                                    <contentNode>
+                                        <For each={SORT_OPTIONS}>
+                                            {/* A LabelList has no selected state of its own, so the chosen sort carries a check mark. */}
+                                            {option => (
+                                                <contentNode
+                                                    title={
+                                                        option.key === sort()
+                                                            ? option.label + SELECTED_MARK
+                                                            : option.label
+                                                    }
+                                                />
+                                            )}
+                                        </For>
+                                    </contentNode>
+                                }
+                                gainFocus={listHasFocus(0)}
+                            />
+                        </Column>
+                        <Column x={520} heading="FAVORITE TYPES" focused={column() === 1}>
+                            <checkList
+                                onItemSelected={index => toggleType(TYPE_NAMES[index])}
+                                translation={[20, 76]}
+                                itemSize={[360, 64]}
+                                itemSpacing={[0, 4]}
+                                numRows={10}
+                                vertFocusAnimationStyle="floatingFocus"
+                                checkOnSelect={false}
+                                color={colors.text}
+                                focusedColor={colors.textOnFocus}
+                                font={listFont}
+                                focusedFont={listFocusedFont}
+                                focusBitmapBlendColor={colors.pokeYellow}
+                                focusFootprintBlendColor="0xFFFFFF33"
+                                content={
+                                    <contentNode>
+                                        <For each={TYPE_NAMES}>
+                                            {typeName => <contentNode title={title(typeName)} />}
+                                        </For>
+                                    </contentNode>
+                                }
+                                checkedState={TYPE_NAMES.map(typeName => types().includes(typeName))}
+                                gainFocus={listHasFocus(1)}
+                            />
+                        </Column>
+                        <Column x={944} heading="ARTWORK STYLE" focused={column() === 2}>
+                            <radioButtonList
+                                onItemSelected={index => void update({ artwork: ARTWORK_OPTIONS[index].key })}
+                                translation={[20, 76]}
+                                itemSize={[360, 64]}
+                                itemSpacing={[0, 4]}
+                                numRows={3}
+                                vertFocusAnimationStyle="floatingFocus"
+                                checkOnSelect={false}
+                                color={colors.text}
+                                focusedColor={colors.textOnFocus}
+                                font={listFont}
+                                focusedFont={listFocusedFont}
+                                focusBitmapBlendColor={colors.pokeYellow}
+                                focusFootprintBlendColor="0xFFFFFF33"
+                                content={
+                                    <contentNode>
+                                        <For each={ARTWORK_OPTIONS}>
+                                            {option => <contentNode title={option.label} />}
+                                        </For>
+                                    </contentNode>
+                                }
+                                checkedItem={artworkIndex()}
+                                gainFocus={listHasFocus(2)}
+                            />
+                        </Column>
+                        <PreviewCard settings={loaded()} />
+                    </>
+                )}
             </Show>
-            <Show when={settings()}>{loaded => <PreviewCard settings={loaded()} />}</Show>
             <Text
                 text="Left and Right move between the columns  ·  OK changes a setting  ·  the BrighterScript and TypeScript screens share these settings"
                 size={24}
@@ -277,15 +282,4 @@ function ListsContent(props: { inputs: Inputs }) {
     );
 }
 
-const TsListsScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={columnStripId}
-    >
-        <ListsContent inputs={inputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsListsScreen);
+export default defineScreen("TsListsScreen", { initialFocus: columnStripId }, ListsContent);

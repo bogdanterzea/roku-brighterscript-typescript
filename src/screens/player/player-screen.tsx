@@ -7,22 +7,19 @@ import {
     type VideoState
 } from "@roku-sdk/components";
 import type { DomNode } from "@roku-sdk/interfaces";
-import { FocusBoundary, onPress, RootFocusBoundary, useFocusable, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { FocusBoundary, onPress, useFocusable, useFocusActions } from "@roku-sdk/navigation";
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "@roku-sdk/solid";
 
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
-import { deviceDrawsEffects, sharedEffect } from "../../lib/effects";
+import { deviceDrawsEffects, ringEffect, roundedEffect } from "../../lib/effects";
+import { clock, formatBitrate, formatMs, formatTimecode } from "../../lib/format";
 import { useAlive } from "../../lib/lifecycle";
-import { screenDescriptor } from "../../lib/screen";
+import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { readResumePosition, saveResumePosition } from "../../lib/store";
-import { colors, formatMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsPlayerScreen");
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
+import { colors } from "../../lib/theme";
 
 // The only resource in the app that does not come from PokeAPI, which has no video.
 const STREAM = {
@@ -58,16 +55,6 @@ interface Rendition {
     width: number;
     height: number;
     bitrate: number;
-}
-
-function formatClock(seconds: number): string {
-    const whole = Math.max(0, Math.floor(seconds));
-    const remainder = whole % 60;
-    return `${Math.floor(whole / 60)}:${remainder < 10 ? "0" : ""}${remainder}`;
-}
-
-function formatBitrate(bitsPerSecond: number): string {
-    return `${(Math.floor(bitsPerSecond / 100000) / 10).toFixed(1)} Mbps`;
 }
 
 // Holds focus while the video plays and turns the remote's playback keys into player actions.
@@ -142,7 +129,7 @@ function SessionVideo(props: SessionVideoProps) {
     );
 }
 
-function PlayerContent(props: { inputs: Inputs }) {
+function PlayerContent(props: ScreenProps) {
     const alive = useAlive();
     const focus = useFocusActions();
     const [mode, setMode] = createSignal<Mode>("starting");
@@ -160,7 +147,7 @@ function PlayerContent(props: { inputs: Inputs }) {
     const [overlay, setOverlay] = createSignal<DomNode | undefined>(undefined);
     let video: VideoRef | undefined;
     let startAt = 0;
-    let startedAt = 0;
+    let sinceStart = clock();
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
     const shownPosition = () => (seekTarget() >= 0 ? seekTarget() : position());
@@ -180,7 +167,7 @@ function PlayerContent(props: { inputs: Inputs }) {
 
     const startPlayback = (fromSeconds: number) => {
         startAt = fromSeconds;
-        startedAt = performance.now();
+        sinceStart = clock();
         setPosition(fromSeconds);
         setSeekTarget(-1);
         setFirstFrameMs(-1);
@@ -202,7 +189,7 @@ function PlayerContent(props: { inputs: Inputs }) {
         setState(next);
         if (next === "playing") {
             setSeekTarget(-1);
-            if (firstFrameMs() < 0) setFirstFrameMs(performance.now() - startedAt);
+            if (firstFrameMs() < 0) setFirstFrameMs(sinceStart());
         } else if (next === "finished") {
             setPosition(0);
             void saveResumePosition(STREAM.resumeKey, 0);
@@ -317,7 +304,7 @@ function PlayerContent(props: { inputs: Inputs }) {
     };
     const stateText = () => {
         const current = state();
-        if (seekTarget() >= 0) return `Seeking to ${formatClock(seekTarget())}`;
+        if (seekTarget() >= 0) return `Seeking to ${formatTimecode(seekTarget())}`;
         if (current === "playing") return "Playing";
         if (current === "paused") return "Paused";
         if (current === "buffering") return "Buffering";
@@ -341,13 +328,11 @@ function PlayerContent(props: { inputs: Inputs }) {
     const bottomShade = (
         <effect gradientStyle="linear" gradientColors={["0x080A1800", "0x080A18F2"]} gradientAngle={180} />
     );
-    const bar = sharedEffect("bar-5", () => <effect borderRadius={5} />);
-    const knob = sharedEffect("circle-14", () => <effect borderRadius={14} />);
-    const dot = sharedEffect("circle-8", () => <effect borderRadius={8} />);
-    const keyChip = sharedEffect("chip-10", () => <effect borderRadius={10} />);
-    const panel = sharedEffect("panel-32-stroke", () => (
-        <effect borderRadius={32} borderWidth={2} borderColor={colors.stroke} />
-    ));
+    const bar = roundedEffect(5);
+    const knob = roundedEffect(14);
+    const dot = roundedEffect(8);
+    const keyChip = roundedEffect(10);
+    const panel = ringEffect(32, 2, colors.stroke);
 
     return (
         <group>
@@ -409,9 +394,9 @@ function PlayerContent(props: { inputs: Inputs }) {
                         color="0xFFFFFFFF"
                         effect={knob}
                     />
-                    <Text text={formatClock(shownPosition())} size={24} translation={[96, 910]} />
+                    <Text text={formatTimecode(shownPosition())} size={24} translation={[96, 910]} />
                     <Text
-                        text={duration() > 0 ? formatClock(duration()) : "-:--"}
+                        text={duration() > 0 ? formatTimecode(duration()) : "-:--"}
                         size={24}
                         color={colors.textMuted}
                         translation={[1524, 910]}
@@ -481,7 +466,7 @@ function PlayerContent(props: { inputs: Inputs }) {
                 <FocusBoundary focusId={promptRegion} navigation="horizontal" initialFocus={resumeId}>
                     <PillButton
                         focusId={resumeId}
-                        text={`Resume from ${formatClock(resumeFrom())}`}
+                        text={`Resume from ${formatTimecode(resumeFrom())}`}
                         width={340}
                         translation={[48, 208]}
                         onSelect={() => startPlayback(resumeFrom())}
@@ -499,15 +484,4 @@ function PlayerContent(props: { inputs: Inputs }) {
     );
 }
 
-const TsPlayerScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={surfaceId}
-    >
-        <PlayerContent inputs={inputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsPlayerScreen);
+export default defineScreen("TsPlayerScreen", { initialFocus: surfaceId }, PlayerContent);

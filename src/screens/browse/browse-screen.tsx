@@ -1,19 +1,19 @@
 import { Tween } from "@roku-sdk/components";
 import { defineFlexGrid, fixedFocusStrategy, floatingFocusStrategy } from "@roku-sdk/flex-grid";
-import { createFocusHighlightPlugin } from "@roku-sdk/flex-grid/focus-highlight";
 import { createRowTitlePlugin } from "@roku-sdk/flex-grid/row-titles";
 import type { DomNode } from "@roku-sdk/interfaces";
-import { onPress, RootFocusBoundary, useFocusable, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { onPress, useFocusable, useFocusActions } from "@roku-sdk/navigation";
 import { createEffect, createSignal, Index, onCleanup, onMount, Show, untrack } from "@roku-sdk/solid";
 
 import { pokemonCell } from "../../components/pokemon-cell";
+import { focusHighlightWhile, openDetailOnSelect } from "../../components/pokemon-grid";
 import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
 import { TypeChips } from "../../components/type-chips";
-import { sharedEffect } from "../../lib/effects";
-import { clock, useAlive, useHost } from "../../lib/lifecycle";
+import { ringEffect, roundedEffect } from "../../lib/effects";
+import { clock, formatMs } from "../../lib/format";
+import { useAlive, useHost } from "../../lib/lifecycle";
 import {
     errorMessage,
     pokeApi,
@@ -24,13 +24,9 @@ import {
     title,
     urls
 } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
+import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { readSettings } from "../../lib/store";
-import { colors, formatMs, typeColor } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsBrowseScreen");
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
+import { colors, haloColor } from "../../lib/theme";
 
 const FEATURED = [6, 25, 150, 445, 448];
 const RAIL_TYPES = ["fire", "water", "grass", "electric", "psychic", "dragon", "ghost", "fairy"];
@@ -40,7 +36,7 @@ const EAGER_RAILS = 3;
 const RAIL_LOOKAHEAD = 2;
 const ROTATE_MS = 6000;
 const ART_TIMEOUT_MS = 3000;
-const CARD_SIZE: [number, number] = [220, 250];
+const RAIL_CARD_SIZE: [number, number] = [220, 250];
 const TITLE_HEIGHT = 44;
 
 const heroId: object = {};
@@ -70,11 +66,8 @@ function HeroLayer(props: {
     onArt: (uri: string, status: string) => void;
 }) {
     const [layer, setLayer] = createSignal<DomNode | undefined>(undefined);
-    const haloEffect = sharedEffect("circle-150", () => <effect borderRadius={150} />);
-    const halo = () => {
-        const primary = props.slide?.pokemon.types[0];
-        return primary === undefined ? "0xFFFFFF14" : `${typeColor(primary).slice(0, 8)}40`;
-    };
+    const haloEffect = roundedEffect(150);
+    const halo = () => haloColor(props.slide?.pokemon.types[0]);
     const artUri = () => (props.slide !== undefined ? urls.artwork(props.slide.pokemon.id) : "");
     return (
         <group>
@@ -147,11 +140,9 @@ function Hero(props: HeroProps) {
             up: onPress(() => undefined)
         }
     });
-    const resting = sharedEffect("hero-resting", () => <effect borderRadius={32} />);
-    const ring = sharedEffect("hero-ring", () => (
-        <effect borderRadius={32} borderWidth={5} borderColor={colors.pokeYellow} />
-    ));
-    const dotEffect = sharedEffect("dot-5", () => <effect borderRadius={5} />);
+    const resting = roundedEffect(32);
+    const ring = ringEffect(32, 5, colors.pokeYellow);
+    const dotEffect = roundedEffect(5);
     const dots = () => {
         let x = 0;
         return FEATURED.map((_, index) => {
@@ -220,7 +211,7 @@ function Hero(props: HeroProps) {
     );
 }
 
-function BrowseContent(props: { inputs: Inputs; outputs: Outputs }) {
+function BrowseContent(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
@@ -452,8 +443,7 @@ function BrowseContent(props: { inputs: Inputs; outputs: Outputs }) {
                 <Text text={railTitles()[row] ?? ""} size={22} bold color={colors.pokeYellow} translation={[0, 5]} />
             )
         }),
-        // Without it the remembered card keeps its focus ring while the hero holds focus.
-        createFocusHighlightPlugin<PokemonSummary>({ visible: () => focus.focusedId() === railsId, renderNode: false })
+        focusHighlightWhile(() => focus.focusedId() === railsId)
     ];
 
     createEffect(() => {
@@ -501,7 +491,7 @@ function BrowseContent(props: { inputs: Inputs; outputs: Outputs }) {
                         height={487 - TITLE_HEIGHT}
                         numRows={RAIL_TYPES.length}
                         numCols={RAIL_LIMIT}
-                        cellSize={CARD_SIZE}
+                        cellSize={RAIL_CARD_SIZE}
                         cellSpacing={[24, 36]}
                         focus={railFocus}
                         getCellComponent={pokemonCell}
@@ -510,11 +500,7 @@ function BrowseContent(props: { inputs: Inputs; outputs: Outputs }) {
                         onFocusChanged={row => {
                             for (let index = row; index <= row + RAIL_LOOKAHEAD; index++) void loadRail(index);
                         }}
-                        onItemSelected={(_row, _col, item) => {
-                            if (item === undefined) return false;
-                            host.open("TsDetailScreen", { id: item.id });
-                            return true;
-                        }}
+                        onItemSelected={openDetailOnSelect(host)}
                         onEdgeReached={edge => {
                             if (edge === "top") focus.setFocus(heroId);
                         }}
@@ -538,16 +524,4 @@ function BrowseContent(props: { inputs: Inputs; outputs: Outputs }) {
     );
 }
 
-const TsBrowseScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={heroId}
-        navigationMap={navigationMap}
-    >
-        <BrowseContent inputs={inputs} outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsBrowseScreen);
+export default defineScreen("TsBrowseScreen", { initialFocus: heroId, navigationMap }, BrowseContent);

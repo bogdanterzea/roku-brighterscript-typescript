@@ -1,12 +1,12 @@
 import { For } from "@roku-sdk/solid";
 
-import { sharedEffect } from "../lib/effects";
+import { roundedEffect } from "../lib/effects";
 import { typeColor, typeTextColor } from "../lib/theme";
 import { estimateTextWidth } from "./metrics";
 import { Text } from "./text";
 
 export function TypeChips(props: { types: string[]; translation?: [number, number] }) {
-    const rounded = sharedEffect("pill-22", () => <effect borderRadius={22} />);
+    const rounded = roundedEffect(22);
     const layout = () => {
         let x = 0;
         return props.types.map(typeName => {

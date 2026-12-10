@@ -5,21 +5,18 @@ import {
     StandardPinPadDialog,
     StandardProgressDialog
 } from "@roku-sdk/components";
-import { FocusBoundary, ModalBoundary, RootFocusBoundary, useFocusActions, useModal } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { FocusBoundary, ModalBoundary, useFocusActions, useModal } from "@roku-sdk/navigation";
 import { createEffect, createSignal, For, Show } from "@roku-sdk/solid";
 
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
-import { sharedEffect } from "../../lib/effects";
-import { clock, useAlive, useHost } from "../../lib/lifecycle";
+import { roundedEffect } from "../../lib/effects";
+import { clock, formatMs } from "../../lib/format";
+import { useAlive, useHost } from "../../lib/lifecycle";
 import { numberLabel, pokeApi, POKEDEX_SIZE, urls } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
-import { colors, formatMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsDialogsScreen");
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
+import { defineScreen, type ScreenProps } from "../../lib/screen";
+import { colors } from "../../lib/theme";
 
 const PIKACHU = 25;
 const PROGRESS_COUNT = 10;
@@ -157,8 +154,8 @@ function MenuFocusWatcher(props: { onFocus: (kind: DialogKind) => void }) {
 }
 
 function ResultPanel(props: { result: Result; about: string; history: string[] }) {
-    const panel = sharedEffect("rounded-28", () => <effect borderRadius={28} />);
-    const halo = sharedEffect("circle-144", () => <effect borderRadius={144} />);
+    const panel = roundedEffect(28);
+    const halo = roundedEffect(144);
     return (
         <group translation={[696, 214]}>
             <rectangle width={1128} height={790} color={colors.surface} effect={panel} />
@@ -166,7 +163,7 @@ function ResultPanel(props: { result: Result; about: string; history: string[] }
             <Text text={props.result.title} size={44} bold width={700} translation={[48, 80]} />
             <Text text={props.result.outcome} size={28} width={700} wrap maxLines={3} translation={[48, 150]} />
             <Text text={props.result.detail} size={24} color={colors.textMuted} width={700} translation={[48, 280]} />
-            <rectangle translation={[792, 40]} width={288} height={288} color="0xFFFFFF14" effect={halo} />
+            <rectangle translation={[792, 40]} width={288} height={288} color={colors.chip} effect={halo} />
             <poster
                 translation={[806, 54]}
                 width={260}
@@ -211,7 +208,7 @@ function ResultPanel(props: { result: Result; about: string; history: string[] }
 }
 
 function CenterOverlay(props: { onChoice: (choice: "heal" | "decline") => void }) {
-    const rounded = sharedEffect("rounded-32", () => <effect borderRadius={32} />);
+    const rounded = roundedEffect(32);
     return (
         <group translation={[460, 310]}>
             <rectangle width={1000} height={460} color={colors.surfaceRaised} effect={rounded} />
@@ -249,7 +246,7 @@ function CenterOverlay(props: { onChoice: (choice: "heal" | "decline") => void }
     );
 }
 
-function DialogsContent(props: { outputs: Outputs }) {
+function DialogsContent(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     // Called here, where the nearest boundary is the root that holds both the menu and the overlay.
@@ -554,15 +551,4 @@ function DialogsContent(props: { outputs: Outputs }) {
     );
 }
 
-const TsDialogsScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={menuRegion}
-    >
-        <DialogsContent outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsDialogsScreen);
+export default defineScreen("TsDialogsScreen", { initialFocus: menuRegion }, DialogsContent);

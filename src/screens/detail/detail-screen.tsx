@@ -1,5 +1,4 @@
-import { FocusBoundary, onPress, RootFocusBoundary, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { FocusBoundary, onPress, useFocusActions } from "@roku-sdk/navigation";
 import { createEffect, createSignal, For, on, Show } from "@roku-sdk/solid";
 
 import { MiniCard } from "../../components/mini-card";
@@ -8,8 +7,9 @@ import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
 import { TypeChips } from "../../components/type-chips";
-import { sharedEffect } from "../../lib/effects";
-import { clock, useAlive, useHost } from "../../lib/lifecycle";
+import { roundedEffect } from "../../lib/effects";
+import { clock, formatMs } from "../../lib/format";
+import { useAlive, useHost } from "../../lib/lifecycle";
 import {
     errorMessage,
     type EvolutionStage,
@@ -20,14 +20,10 @@ import {
     type Species,
     urls
 } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
+import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { readFavorites, toggleFavorite } from "../../lib/store";
-import { colors, formatMs, typeColor } from "../../lib/theme";
+import { colors, haloColor } from "../../lib/theme";
 import { StatBars } from "./stat-bars";
-
-const descriptor = screenDescriptor("TsDetailScreen");
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
-type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
 
 const evolutionRegion: object = {};
 const actionRegion: object = {};
@@ -42,7 +38,7 @@ const navigationMap = new Map([
 const DEFAULT_ID = 25;
 const MAX_EVOLUTION_CARDS = 4;
 
-function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
+function DetailContent(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
@@ -149,11 +145,8 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
         }
     };
 
-    const haloEffect = sharedEffect("circle-280", () => <effect borderRadius={280} />);
-    const halo = () => {
-        const primary = pokemon()?.types[0];
-        return primary === undefined ? "0xFFFFFF14" : `${typeColor(primary).slice(0, 8)}40`;
-    };
+    const haloEffect = roundedEffect(280);
+    const halo = () => haloColor(pokemon()?.types[0]);
     const facts = () => {
         const current = pokemon();
         if (current === undefined) return [];
@@ -231,6 +224,7 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
                             <For each={stages().slice(0, MAX_EVOLUTION_CARDS)}>
                                 {(stage, index) => (
                                     <MiniCard
+                                        // Focus enters on the last card shown, the one nearest the buttons.
                                         focusId={
                                             index() === Math.min(stages().length, MAX_EVOLUTION_CARDS) - 1
                                                 ? entryEvolutionId
@@ -295,16 +289,4 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
     );
 }
 
-const TsDetailScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={actionRegion}
-        navigationMap={navigationMap}
-    >
-        <DetailContent inputs={inputs} outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsDetailScreen);
+export default defineScreen("TsDetailScreen", { initialFocus: actionRegion, navigationMap }, DetailContent);

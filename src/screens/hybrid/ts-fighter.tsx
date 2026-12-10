@@ -4,7 +4,7 @@ import { type AnchorNodeImplementation, defineAnchorNode, FieldType } from "@rok
 import { createEffect, createSignal, on, onCleanup } from "@roku-sdk/solid";
 
 import { Text } from "../../components/text";
-import { sharedEffect } from "../../lib/effects";
+import { roundedEffect } from "../../lib/effects";
 import { useAlive } from "../../lib/lifecycle";
 import { errorMessage, pokeApi, urls } from "../../lib/poke";
 import { colors, haloColor } from "../../lib/theme";
@@ -141,9 +141,9 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
         if (hp() * 2 < maxHp()) return colors.warning;
         return colors.success;
     };
-    const pill = sharedEffect("pill-20", () => <effect borderRadius={20} />);
-    const bar = sharedEffect("bar-10", () => <effect borderRadius={10} />);
-    const circle = sharedEffect("circle-240", () => <effect borderRadius={240} />);
+    const pill = roundedEffect(20);
+    const bar = roundedEffect(10);
+    const circle = roundedEffect(240);
 
     return (
         <group>

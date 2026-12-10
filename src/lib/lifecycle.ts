@@ -29,7 +29,4 @@ export function useHost(outputs: ScreenOutputs) {
     };
 }
 
-export function clock() {
-    const started = performance.now();
-    return () => performance.now() - started;
-}
+export type Host = ReturnType<typeof useHost>;

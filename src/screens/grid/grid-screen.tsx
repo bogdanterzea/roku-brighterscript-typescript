@@ -1,17 +1,15 @@
-import { defineFlexGrid, floatingFocusStrategy, floatingFocusYStrategy } from "@roku-sdk/flex-grid";
-import { RootFocusBoundary, useFocusActions } from "@roku-sdk/navigation";
-import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
+import { defineFlexGrid } from "@roku-sdk/flex-grid";
+import { useFocusActions } from "@roku-sdk/navigation";
 import { createSignal, onMount } from "@roku-sdk/solid";
 
 import { CARD_SIZE, pokemonCell } from "../../components/pokemon-cell";
+import { floatingGridFocus, openDetailOnSelect } from "../../components/pokemon-grid";
 import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel, type StatusState } from "../../components/status-panel";
-import { clock, useAlive, useHost } from "../../lib/lifecycle";
+import { clock, formatMs } from "../../lib/format";
+import { useAlive, useHost } from "../../lib/lifecycle";
 import { errorMessage, pokeApi, POKEDEX_SIZE, type PokemonSummary, type Timing } from "../../lib/poke";
-import { screenDescriptor } from "../../lib/screen";
-import { formatMs } from "../../lib/theme";
-
-const descriptor = screenDescriptor("TsGridScreen");
+import { defineScreen, type ScreenProps } from "../../lib/screen";
 
 const COLUMNS = 6;
 const PAGE_SIZE = 60;
@@ -24,14 +22,8 @@ const gridId: object = {};
 const retryId: object = {};
 // Module scope: the grid remounts whenever a structural prop changes identity.
 const Grid = defineFlexGrid<PokemonSummary>();
-const focusConfig = {
-    horizontal: { strategy: floatingFocusStrategy, options: { focusOffset: 0 } },
-    vertical: { strategy: floatingFocusYStrategy, options: { focusOffset: 0 } }
-};
 
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
-
-function GridContent(props: { outputs: Outputs }) {
+function GridContent(props: ScreenProps) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
@@ -119,7 +111,7 @@ function GridContent(props: { outputs: Outputs }) {
                     numCols={COLUMNS}
                     cellSize={CARD_SIZE}
                     cellSpacing={[26, 24]}
-                    focus={focusConfig}
+                    focus={floatingGridFocus}
                     getCellComponent={pokemonCell}
                     rows={rows}
                     onFocusChanged={(row, col) => {
@@ -129,11 +121,7 @@ function GridContent(props: { outputs: Outputs }) {
                         if (row % ROWS_PER_PAGE >= ROWS_PER_PAGE - PREFETCH_ROWS) void loadPage(page + 1);
                         showMetrics();
                     }}
-                    onItemSelected={(_row, _col, item) => {
-                        if (item === undefined) return false;
-                        host.open("TsDetailScreen", { id: item.id });
-                        return true;
-                    }}
+                    onItemSelected={openDetailOnSelect(host)}
                 />
             </group>
             <StatusPanel
@@ -148,15 +136,4 @@ function GridContent(props: { outputs: Outputs }) {
     );
 }
 
-const TsGridScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs) => (
-    <RootFocusBoundary
-        keyEvent={inputs.keyEvent as Parameters<typeof RootFocusBoundary>[0]["keyEvent"]}
-        focusActive={inputs.focusActive ?? false}
-        setHandledKeys={outputs.handledKeys}
-        initialFocus={gridId}
-    >
-        <GridContent outputs={outputs} />
-    </RootFocusBoundary>
-);
-
-export default defineAnchorNode(descriptor, TsGridScreen);
+export default defineScreen("TsGridScreen", { initialFocus: gridId }, GridContent);
