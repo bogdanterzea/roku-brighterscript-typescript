@@ -14,7 +14,10 @@ namespace Store
     function readJson(key as string, fallback as dynamic) as dynamic
         registry = Store.section()
         if not registry.Exists(key) then return fallback
-        parsed = ParseJson(registry.Read(key))
+        raw = registry.Read(key)
+        ' ParseJson("") logs a warning to the console on every call, so an empty value is skipped.
+        if raw = "" then return fallback
+        parsed = ParseJson(raw)
         if parsed = invalid then return fallback
         return parsed
     end function
