@@ -122,8 +122,8 @@ function GridContent(props: { outputs: Outputs }) {
                     focus={focusConfig}
                     getCellComponent={pokemonCell}
                     rows={rows}
-                    onFocusChanged={row => {
-                        position = Math.min(row * COLUMNS + 1, POKEDEX_SIZE);
+                    onFocusChanged={(row, col) => {
+                        position = Math.min(row * COLUMNS + col + 1, POKEDEX_SIZE);
                         const page = Math.floor(row / ROWS_PER_PAGE);
                         void loadPage(page);
                         if (row % ROWS_PER_PAGE >= ROWS_PER_PAGE - PREFETCH_ROWS) void loadPage(page + 1);

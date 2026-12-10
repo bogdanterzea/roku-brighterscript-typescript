@@ -16,14 +16,13 @@ import { ScreenHeader } from "../../components/screen-header";
 import { StatusPanel, type StatusState } from "../../components/status-panel";
 import { Text } from "../../components/text";
 import { deviceDrawsEffects, sharedEffect } from "../../lib/effects";
-import { useAlive, useHost } from "../../lib/lifecycle";
+import { useAlive } from "../../lib/lifecycle";
 import { screenDescriptor } from "../../lib/screen";
 import { readResumePosition, saveResumePosition } from "../../lib/store";
 import { colors, formatMs } from "../../lib/theme";
 
 const descriptor = screenDescriptor("TsPlayerScreen");
 type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
-type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
 
 // The only resource in the app that does not come from PokeAPI, which has no video.
 const STREAM = {
@@ -52,8 +51,6 @@ const surfaceId: object = {};
 const promptRegion: object = {};
 const resumeId: object = {};
 const retryId: object = {};
-// Empty on purpose: the root moves focus only through setFocus, never on a directional key.
-const noNavigation = new Map<object, Record<string, object>>();
 
 type Mode = "starting" | "prompt" | "playing" | "error";
 
@@ -73,7 +70,8 @@ function formatBitrate(bitsPerSecond: number): string {
     return `${(Math.floor(bitsPerSecond / 100000) / 10).toFixed(1)} Mbps`;
 }
 
-// Holds focus while the video plays and turns every remote key into a player action.
+// Holds focus while the video plays and turns the remote's playback keys into player actions.
+// Back is left to bubble, so the host pops this screen as it does every other.
 function KeySurface(props: { onKey: (key: string) => void }) {
     const press = (key: string) => onPress(() => props.onKey(key));
     const { ref } = useFocusable({
@@ -88,8 +86,7 @@ function KeySurface(props: { onKey: (key: string) => void }) {
             up: press("up"),
             down: press("down"),
             replay: press("replay"),
-            options: press("options"),
-            back: press("back")
+            options: press("options")
         }
     });
     return <group ref={ref} />;
@@ -112,6 +109,14 @@ interface SessionVideoProps {
 // "none". The bridge delivers position and duration in milliseconds; seek and playStart take seconds.
 function SessionVideo(props: SessionVideoProps) {
     let video: VideoRef | undefined;
+    const content = (
+        <VideoContentNode
+            title={STREAM.title}
+            url={STREAM.url}
+            streamFormat={STREAM.streamFormat}
+            playStart={props.startAt}
+        />
+    );
     onMount(() => {
         if (video === undefined) return;
         props.onReady(video);
@@ -132,20 +137,12 @@ function SessionVideo(props: SessionVideoProps) {
             enableUI={false}
             seekMode={VideoSeekMode.Accurate}
             notificationInterval={0.5}
-            content={
-                <VideoContentNode
-                    title={STREAM.title}
-                    url={STREAM.url}
-                    streamFormat={STREAM.streamFormat}
-                    playStart={props.startAt}
-                />
-            }
+            content={content}
         />
     );
 }
 
-function PlayerContent(props: { inputs: Inputs; outputs: Outputs }) {
-    const host = useHost(props.outputs);
+function PlayerContent(props: { inputs: Inputs }) {
     const alive = useAlive();
     const focus = useFocusActions();
     const [mode, setMode] = createSignal<Mode>("starting");
@@ -164,7 +161,6 @@ function PlayerContent(props: { inputs: Inputs; outputs: Outputs }) {
     let video: VideoRef | undefined;
     let startAt = 0;
     let startedAt = 0;
-    let leaving = false;
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
     const shownPosition = () => (seekTarget() >= 0 ? seekTarget() : position());
@@ -198,15 +194,6 @@ function PlayerContent(props: { inputs: Inputs; outputs: Outputs }) {
     const savePosition = () => {
         if (mode() !== "playing" || state() === "finished") return;
         void saveResumePosition(STREAM.resumeKey, Math.floor(shownPosition()));
-    };
-
-    // Saved before stopping: a stopped Video reports position 0.
-    const leave = () => {
-        if (leaving) return;
-        savePosition();
-        leaving = true;
-        clearTimeout(hideTimer);
-        video?.stop();
     };
 
     // After an error the Video node goes on to report "finished", which must not clear the resume point.
@@ -256,11 +243,6 @@ function PlayerContent(props: { inputs: Inputs; outputs: Outputs }) {
     };
 
     const onKey = (key: string) => {
-        if (key === "back") {
-            leave();
-            host.close();
-            return;
-        }
         if (mode() !== "playing") return;
         showOverlay();
         if (key === "OK" || key === "play") togglePause();
@@ -282,7 +264,7 @@ function PlayerContent(props: { inputs: Inputs; outputs: Outputs }) {
         on(
             () => props.inputs.isActive ?? false,
             active => {
-                if (active || leaving) return;
+                if (active) return;
                 const current = state();
                 if (current === "playing" || current === "buffering") video?.pause();
                 savePosition();
@@ -309,6 +291,8 @@ function PlayerContent(props: { inputs: Inputs; outputs: Outputs }) {
     onCleanup(() => {
         clearInterval(saveTimer);
         clearTimeout(hideTimer);
+        // Saved before stopping: a stopped Video reports position 0.
+        savePosition();
         video?.stop();
     });
 
@@ -521,9 +505,8 @@ const TsPlayerScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, out
         focusActive={inputs.focusActive ?? false}
         setHandledKeys={outputs.handledKeys}
         initialFocus={surfaceId}
-        navigationMap={noNavigation}
     >
-        <PlayerContent inputs={inputs} outputs={outputs} />
+        <PlayerContent inputs={inputs} />
     </RootFocusBoundary>
 );
 

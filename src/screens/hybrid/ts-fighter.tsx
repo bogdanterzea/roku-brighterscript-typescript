@@ -1,21 +1,25 @@
 import { Tween } from "@roku-sdk/components";
-import type { DomNode } from "@roku-sdk/interfaces";
+import type { AnchorNodeFieldValueObject, DomNode } from "@roku-sdk/interfaces";
 import { type AnchorNodeImplementation, defineAnchorNode, FieldType } from "@roku-sdk/rsg-ts";
 import { createEffect, createSignal, on, onCleanup } from "@roku-sdk/solid";
 
 import { Text } from "../../components/text";
 import { sharedEffect } from "../../lib/effects";
 import { useAlive } from "../../lib/lifecycle";
-import { pokeApi, urls } from "../../lib/poke";
-import { colors, typeColor } from "../../lib/theme";
+import { errorMessage, pokeApi, urls } from "../../lib/poke";
+import { colors, haloColor } from "../../lib/theme";
 
 // The same fields as brighterscript/components/screens/hybrid/BsFighter.xml, so the BrighterScript
-// host drives both fighters through one code path.
+// host drives both fighters through one code path. `ready` is { id, title, hp, attack, defense,
+// speed } once loaded, or { id, error } on failure.
 const descriptor = {
     componentName: "TsFighter",
     extends: "Group" as const,
     inputFields: {
         pokemonId: FieldType.Number(0),
+        // Incremented by the host to load the same Pokémon again: writing an unchanged
+        // pokemonId notifies nothing.
+        attempt: FieldType.Number(0),
         facing: FieldType.String("left"),
         attack: FieldType.Number(0),
         strike: FieldType.Object(),
@@ -38,41 +42,53 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
     const [art, setArt] = createSignal<DomNode | undefined>(undefined);
     const [fill, setFill] = createSignal<DomNode | undefined>(undefined);
     const [title, setTitle] = createSignal("…");
-    const [halo, setHalo] = createSignal("0xFFFFFF14");
+    const [halo, setHalo] = createSignal<string>(colors.chip);
     const [maxHp, setMaxHp] = createSignal(0);
     const [hp, setHp] = createSignal(0);
     const [lungeTarget, setLungeTarget] = createSignal<[number, number]>(REST);
     const [artPosition, setArtPosition] = createSignal<[number, number]>(REST);
     const [artOpacity, setArtOpacity] = createSignal(1);
     let lungePhase: "idle" | "out" | "back" = "idle";
+    let loadGeneration = 0;
+    // The SDK writes null as invalid, which is how BsFighter clears `ready`; the output's typings
+    // leave null out.
+    const setReady = outputs.ready as (value: AnchorNodeFieldValueObject | null) => void;
     const timers: number[] = [];
     onCleanup(() => timers.forEach(timer => clearTimeout(timer)));
 
     createEffect(
-        on(
-            () => inputs.pokemonId ?? 0,
-            pokemonId => {
-                if (pokemonId <= 0) return;
-                setTitle("…");
-                void pokeApi.pokemon(pokemonId).then(({ data }) => {
-                    if (!alive()) return;
+        on([() => inputs.pokemonId ?? 0, () => inputs.attempt ?? 0], ([pokemonId]) => {
+            const generation = ++loadGeneration;
+            setReady(null);
+            if (pokemonId <= 0) return;
+            setTitle("…");
+            const isCurrent = () => alive() && generation === loadGeneration;
+            pokeApi.pokemon(pokemonId).then(
+                ({ data }) => {
+                    if (!isCurrent()) return;
                     const stat = (key: string) => data.stats.find(entry => entry.key === key)?.value ?? 0;
                     // Base HP alone ends a fight in two hits, so the arena scales it up.
                     const total = stat("hp") * 3;
                     setTitle(data.title);
-                    setHalo(data.types[0] === undefined ? "0xFFFFFF14" : `${typeColor(data.types[0]).slice(0, 8)}40`);
+                    setHalo(haloColor(data.types[0]));
                     setMaxHp(total);
                     setHp(total);
-                    outputs.ready({
+                    setReady({
+                        id: pokemonId,
                         title: data.title,
                         hp: total,
                         attack: stat("attack"),
                         defense: stat("defense"),
                         speed: stat("speed")
                     });
-                });
-            }
-        )
+                },
+                (error: unknown) => {
+                    if (!isCurrent()) return;
+                    setTitle("Did not load");
+                    setReady({ id: pokemonId, error: errorMessage(error) });
+                }
+            );
+        })
     );
 
     createEffect(

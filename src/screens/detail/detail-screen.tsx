@@ -39,13 +39,15 @@ const navigationMap = new Map([
     [actionRegion, { left: evolutionRegion }]
 ]);
 
+const DEFAULT_ID = 25;
 const MAX_EVOLUTION_CARDS = 4;
 
 function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
-    const [id, setId] = createSignal(25);
+    const [id, setId] = createSignal(DEFAULT_ID);
+    const [paramsArrived, setParamsArrived] = createSignal(false);
     const [pokemon, setPokemon] = createSignal<Pokemon | undefined>(undefined);
     const [species, setSpecies] = createSignal<Species | undefined>(undefined);
     const [stages, setStages] = createSignal<EvolutionStage[]>([]);
@@ -56,10 +58,14 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
     const [shiny, setShiny] = createSignal(false);
     let generation = 0;
 
-    // Params arrive after the node is created, and change again when a deep link reuses the screen.
+    // The params field starts out as an empty object and the host's value arrives in a later
+    // update, so loading on that first run would fetch the default Pokémon before the one asked for.
     createEffect(() => {
-        const requested = Number((props.inputs.params as { id?: unknown } | undefined)?.id ?? 25);
-        setId(requested >= 1 && requested <= POKEDEX_SIZE ? requested : 25);
+        const params = props.inputs.params as { id?: unknown } | undefined;
+        if (params === undefined || Object.keys(params).length === 0) return;
+        const requested = Number(params.id ?? DEFAULT_ID);
+        setId(requested >= 1 && requested <= POKEDEX_SIZE ? requested : DEFAULT_ID);
+        setParamsArrived(true);
     });
 
     const load = async (pokemonId: number) => {
@@ -72,10 +78,13 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
         setStages([]);
         setShiny(false);
         setMetrics("");
-        setFavorite((await readFavorites()).some(entry => entry.id === pokemonId));
+        setFavorite(false);
 
         let requests = 2;
-        const speciesThenChain = (async () => {
+        const pokemonRequest = pokeApi.pokemon(pokemonId);
+        // Settles with the failure instead of rejecting: nothing awaits it when the Pokémon
+        // request fails or a newer load takes over.
+        const speciesFailure = (async () => {
             const { data } = await pokeApi.species(pokemonId);
             if (!isCurrent()) return;
             setSpecies(data);
@@ -84,9 +93,19 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
                 const chain = await pokeApi.evolution(data.evolutionChainId);
                 if (isCurrent()) setStages(chain.data.stages);
             }
-        })();
+        })().then(
+            () => undefined,
+            (error: unknown) => errorMessage(error)
+        );
+        void readFavorites().then(
+            saved => {
+                if (isCurrent()) setFavorite(saved.some(entry => entry.id === pokemonId));
+            },
+            () => undefined
+        );
+
         try {
-            const { data } = await pokeApi.pokemon(pokemonId);
+            const { data } = await pokemonRequest;
             if (!isCurrent()) return;
             setPokemon(data);
             setStatus("hidden");
@@ -98,15 +117,17 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
             focus.setFocus(retryId);
             return;
         }
-        try {
-            await speciesThenChain;
-        } catch (error) {
-            if (isCurrent()) host.toast(`Species details did not load: ${errorMessage(error)}`);
-        }
-        if (isCurrent()) setMetrics(`${requests} requests, Promise-driven  ·  ready in ${formatMs(elapsed())}`);
+        const failure = await speciesFailure;
+        if (!isCurrent()) return;
+        if (failure !== undefined) host.toast(`Species details did not load: ${failure}`);
+        setMetrics(`${requests} requests, Promise-driven  ·  ready in ${formatMs(elapsed())}`);
     };
 
-    createEffect(on(id, pokemonId => void load(pokemonId)));
+    createEffect(
+        on([paramsArrived, id], ([arrived, pokemonId]) => {
+            if (arrived) void load(pokemonId);
+        })
+    );
 
     const moveBy = (delta: number) => {
         let next = id() + delta;
@@ -118,9 +139,14 @@ function DetailContent(props: { inputs: Inputs; outputs: Outputs }) {
     const onFavorite = async () => {
         const current = pokemon();
         if (current === undefined) return;
-        const added = await toggleFavorite(current.id, current.name);
-        setFavorite(added);
-        host.toast(added ? `${current.title} saved to favorites` : `${current.title} removed from favorites`);
+        try {
+            const added = await toggleFavorite(current.id, current.name);
+            if (!alive()) return;
+            if (id() === current.id) setFavorite(added);
+            host.toast(added ? `${current.title} saved to favorites` : `${current.title} removed from favorites`);
+        } catch (error) {
+            if (alive()) host.toast(`Favorites could not be saved: ${errorMessage(error)}`);
+        }
     };
 
     const haloEffect = sharedEffect("circle-280", () => <effect borderRadius={280} />);

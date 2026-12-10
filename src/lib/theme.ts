@@ -55,6 +55,11 @@ export function typeColor(typeName: string): string {
     return typePalette[typeName] ?? "0x777777FF";
 }
 
+// The translucent circle behind a Pokémon's artwork, tinted by its first type.
+export function haloColor(typeName: string | undefined): string {
+    return typeName === undefined ? colors.chip : `${typeColor(typeName).slice(0, 8)}40`;
+}
+
 export function typeTextColor(typeName: string): string {
     return lightTypes.has(typeName) ? "0x1B1B1BFF" : "0xFFFFFFFF";
 }

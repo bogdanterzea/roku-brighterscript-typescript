@@ -91,6 +91,7 @@ const requestedIds = new Set<number>();
 interface BenchResult {
     ms: number;
     detail: string;
+    failed?: boolean;
 }
 
 type Results = Record<string, BenchResult | undefined>;
@@ -194,7 +195,8 @@ function ResultCell(props: {
     const text = () => {
         if (props.state === "running") return "Running…";
         if (props.state === "queued") return "Queued";
-        return props.result === undefined ? "—" : `${props.result.ms} ms`;
+        if (props.result === undefined) return "—";
+        return props.result.failed === true ? "failed" : `${props.result.ms} ms`;
     };
     const color = () => {
         if (props.state === "running") return colors.pokeYellow;
@@ -309,8 +311,15 @@ function BenchContent(props: { outputs: Outputs }) {
     };
 
     // Keys stay lowercase so the BrighterScript screen, whose FormatJson lowercases literal keys,
-    // writes the same JSON this one reads.
-    const save = () => writeJson("bench:ts", { results: results(), total: total() });
+    // writes the same JSON this one reads. A failure is shown here but not saved, so the other
+    // screen never reads it as a time.
+    const save = () => {
+        const succeeded: Results = {};
+        for (const [key, result] of Object.entries(results())) {
+            if (result !== undefined && result.failed !== true) succeeded[key] = result;
+        }
+        return writeJson("bench:ts", { results: succeeded, total: total() });
+    };
 
     const run = async (keys: string[]) => {
         if (running) {
@@ -320,28 +329,36 @@ function BenchContent(props: { outputs: Outputs }) {
         running = true;
         const started = performance.now();
         setQueued(keys);
-        for (const key of keys) {
-            setCurrent(key);
-            setQueued(previous => previous.filter(queuedKey => queuedKey !== key));
-            // Lets the "Running…" label reach the screen before the work occupies this thread.
-            await new Promise(resolve => setTimeout(resolve, FRAME_MS));
-            if (!alive()) return;
-            let result: BenchResult;
-            try {
-                const outcome = await workloads[key]();
-                result = { ms: Math.round(outcome.ms), detail: outcome.detail };
-            } catch (error) {
-                result = { ms: -1, detail: errorMessage(error) };
+        try {
+            for (const key of keys) {
+                setCurrent(key);
+                setQueued(previous => previous.filter(queuedKey => queuedKey !== key));
+                // Lets the "Running…" label reach the screen before the work occupies this thread.
+                await new Promise(resolve => setTimeout(resolve, FRAME_MS));
+                if (!alive()) return;
+                let result: BenchResult;
+                try {
+                    const outcome = await workloads[key]();
+                    result = { ms: Math.round(outcome.ms), detail: outcome.detail };
+                } catch (error) {
+                    result = { ms: 0, detail: errorMessage(error), failed: true };
+                }
+                if (probeRunning) await renderThreadApplied().catch(() => undefined);
+                if (!alive()) return;
+                setResults(previous => ({ ...previous, [key]: result }));
+                await save();
             }
-            if (probeRunning) await renderThreadApplied().catch(() => undefined);
-            if (!alive()) return;
-            setResults(previous => ({ ...previous, [key]: result }));
+            if (keys.length > 1) setTotal(Math.round(performance.now() - started));
             await save();
+        } catch (error) {
+            if (alive()) host.toast(`The results were not saved: ${errorMessage(error)}`);
+        } finally {
+            running = false;
+            if (alive()) {
+                setCurrent("");
+                setQueued([]);
+            }
         }
-        setCurrent("");
-        running = false;
-        if (keys.length > 1) setTotal(Math.round(performance.now() - started));
-        await save();
     };
 
     onMount(() => {

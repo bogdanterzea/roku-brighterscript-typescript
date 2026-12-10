@@ -327,6 +327,7 @@ function BrowseContent(props: { inputs: Inputs; outputs: Outputs }) {
         if (heroShown()) {
             setHeroTarget(heroIndex);
             host.toast(`The featured Pokémon did not load: ${message}`);
+            restartRotation();
             return;
         }
         heroFailed = true;

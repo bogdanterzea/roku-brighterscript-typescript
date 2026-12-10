@@ -1,4 +1,4 @@
-import { RootFocusBoundary, useFocusable } from "@roku-sdk/navigation";
+import { RootFocusBoundary, useFocusable, useFocusActions } from "@roku-sdk/navigation";
 import { type AnchorNodeImplementation, defineAnchorNode } from "@roku-sdk/rsg-ts";
 import { createSignal, For, onMount } from "@roku-sdk/solid";
 
@@ -17,6 +17,7 @@ type Outputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[1];
 const PAGE_SIZE = 60;
 const PREFETCH_DISTANCE = 18;
 const gridId: object = {};
+const retryId: object = {};
 
 // TypeScript components cannot be the items of a native list: MarkupGrid instantiates its
 // itemComponentName itself, on the render thread. So this TypeScript screen owns the grid,
@@ -24,6 +25,7 @@ const gridId: object = {};
 function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
     const host = useHost(props.outputs);
     const alive = useAlive();
+    const focus = useFocusActions();
     let sinceOpen = clock();
     const { isFocused } = useFocusable({ focusId: gridId });
     const [items, setItems] = createSignal<PokemonSummary[]>([]);
@@ -53,12 +55,20 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
             if (items().length === 0) {
                 setErrorText(errorMessage(error));
                 setStatus("error");
+                focus.setFocus(retryId);
             } else {
                 host.toast(`Could not load more Pokémon: ${errorMessage(error)}`);
             }
         } finally {
             loading = false;
         }
+    };
+
+    const retry = () => {
+        sinceOpen = clock();
+        setStatus("loading");
+        focus.setFocus(gridId);
+        void loadNextPage();
     };
 
     onMount(() => void loadNextPage());
@@ -90,6 +100,9 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
             />
             <markupGrid
                 onItemFocused={(index: number) => {
+                    // The empty grid reports item 0 focused too: paging from there would retry
+                    // a failed first page behind the error panel. Retry owns the first page.
+                    if (items().length === 0) return;
                     if (index >= items().length - PREFETCH_DISTANCE) void loadNextPage();
                 }}
                 onItemSelected={(index: number) => {
@@ -113,11 +126,8 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
                 message={status() === "error" ? "The Pokédex did not load" : "Catching Pokémon…"}
                 detail={status() === "error" ? errorText() : ""}
                 translation={[0, 420]}
-                onRetry={() => {
-                    sinceOpen = clock();
-                    setStatus("loading");
-                    void loadNextPage();
-                }}
+                retryFocusId={retryId}
+                onRetry={retry}
             />
             <Text
                 text="Cells: brighterscript/components/widgets/PokemonCard  ·  data, paging and navigation: TypeScript"

@@ -13,6 +13,7 @@ import { readSettings, saveSettings, type Settings } from "../../lib/store";
 import { colors, fonts } from "../../lib/theme";
 
 const descriptor = screenDescriptor("TsListsScreen");
+type Inputs = Parameters<AnchorNodeImplementation<typeof descriptor>>[0];
 
 const PREVIEW_ID = 25;
 const SELECTED_MARK = "  ✓";
@@ -120,7 +121,7 @@ function PreviewCard(props: { settings: Settings }) {
     );
 }
 
-function ListsContent() {
+function ListsContent(props: { inputs: Inputs }) {
     const alive = useAlive();
     const [settings, setSettings] = createSignal<Settings | undefined>(undefined);
     const [column, setColumn] = createSignal(0);
@@ -130,7 +131,7 @@ function ListsContent() {
     // they leave bubble up to the anchor node, and this invisible focusable is what claims them.
     const moveColumn = (delta: number) =>
         setColumn(current => Math.max(0, Math.min(COLUMN_COUNT - 1, current + delta)));
-    const { ref } = useFocusable({
+    const { ref, isFocused } = useFocusable({
         focusId: columnStripId,
         onKey: {
             left: onPress(() => moveColumn(-1)),
@@ -174,8 +175,9 @@ function ListsContent() {
         void update({ types: TYPE_NAMES.filter(name => chosen.has(name)) });
     };
 
-    const listFont = () => <font uri={fonts.regular} size={28} />;
-    const listFocusedFont = () => <font uri={fonts.bold} size={28} />;
+    const listHasFocus = (index: number) => isFocused() && (props.inputs.isActive ?? false) && column() === index;
+    const listFont = <font uri={fonts.regular} size={28} />;
+    const listFocusedFont = <font uri={fonts.bold} size={28} />;
 
     return (
         <group>
@@ -196,8 +198,8 @@ function ListsContent() {
                         vertFocusAnimationStyle="floatingFocus"
                         color={colors.text}
                         focusedColor={colors.textOnFocus}
-                        font={listFont()}
-                        focusedFont={listFocusedFont()}
+                        font={listFont}
+                        focusedFont={listFocusedFont}
                         focusBitmapBlendColor={colors.pokeYellow}
                         focusFootprintBlendColor="0xFFFFFF33"
                         content={
@@ -212,7 +214,7 @@ function ListsContent() {
                                 </For>
                             </contentNode>
                         }
-                        gainFocus={column() === 0}
+                        gainFocus={listHasFocus(0)}
                     />
                 </Column>
                 <Column x={520} heading="FAVORITE TYPES" focused={column() === 1}>
@@ -226,8 +228,8 @@ function ListsContent() {
                         checkOnSelect={false}
                         color={colors.text}
                         focusedColor={colors.textOnFocus}
-                        font={listFont()}
-                        focusedFont={listFocusedFont()}
+                        font={listFont}
+                        focusedFont={listFocusedFont}
                         focusBitmapBlendColor={colors.pokeYellow}
                         focusFootprintBlendColor="0xFFFFFF33"
                         content={
@@ -236,7 +238,7 @@ function ListsContent() {
                             </contentNode>
                         }
                         checkedState={TYPE_NAMES.map(typeName => types().includes(typeName))}
-                        gainFocus={column() === 1}
+                        gainFocus={listHasFocus(1)}
                     />
                 </Column>
                 <Column x={944} heading="ARTWORK STYLE" focused={column() === 2}>
@@ -250,8 +252,8 @@ function ListsContent() {
                         checkOnSelect={false}
                         color={colors.text}
                         focusedColor={colors.textOnFocus}
-                        font={listFont()}
-                        focusedFont={listFocusedFont()}
+                        font={listFont}
+                        focusedFont={listFocusedFont}
                         focusBitmapBlendColor={colors.pokeYellow}
                         focusFootprintBlendColor="0xFFFFFF33"
                         content={
@@ -260,7 +262,7 @@ function ListsContent() {
                             </contentNode>
                         }
                         checkedItem={artworkIndex()}
-                        gainFocus={column() === 2}
+                        gainFocus={listHasFocus(2)}
                     />
                 </Column>
             </Show>
@@ -282,7 +284,7 @@ const TsListsScreen: AnchorNodeImplementation<typeof descriptor> = (inputs, outp
         setHandledKeys={outputs.handledKeys}
         initialFocus={columnStripId}
     >
-        <ListsContent />
+        <ListsContent inputs={inputs} />
     </RootFocusBoundary>
 );
 

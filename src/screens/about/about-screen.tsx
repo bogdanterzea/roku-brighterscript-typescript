@@ -86,6 +86,7 @@ function AboutContent(props: { inputs: Inputs }) {
     const alive = useAlive();
     const { launchParams } = useLaunchConfig();
     const [memory, setMemory] = createSignal<AppMemoryMonitor | undefined>(undefined);
+    // apiStats is a plain object, not a signal: bumping the tick makes the app card read it again.
     const [tick, setTick] = createSignal(0);
     const [check, setCheck] = createSignal("Asking PokeAPI…");
     const [metrics, setMetrics] = createSignal("");
@@ -122,19 +123,19 @@ function AboutContent(props: { inputs: Inputs }) {
             );
             setMetrics(`PokeAPI round trip ${formatMs(timing.networkMs)}`);
         } catch (error) {
-            if (alive()) setCheck(`PokeAPI unreachable: ${errorMessage(error)}`);
+            if (!alive()) return;
+            setCheck(`PokeAPI unreachable: ${errorMessage(error)}`);
         }
         setTick(tick() + 1);
     };
 
     onMount(() => {
-        void getAppMemoryMonitor().then(monitor => {
-            if (__DEV__)
-                console.log(
-                    `[about] TS heap info: ${JSON.stringify(monitor.getTSHeapInfo(), (_key, value: unknown) => asNumber(value) ?? value)}`
-                );
-            if (alive()) setMemory(monitor);
-        });
+        void getAppMemoryMonitor().then(
+            monitor => {
+                if (alive()) setMemory(monitor);
+            },
+            () => undefined
+        );
         void runCheck();
     });
 

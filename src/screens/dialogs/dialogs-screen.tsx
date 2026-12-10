@@ -271,6 +271,9 @@ function DialogsContent(props: { outputs: Outputs }) {
     let nickname = "";
     let pinAttempts = 0;
     let progressRun = 0;
+    // One palette node for every dialog. Built inside a dialog's props, it was rebuilt whenever
+    // any of them changed, once per PIN digit.
+    const palette = dialogPalette();
 
     const record = (next: Result) => {
         const previous = lastResult;
@@ -441,7 +444,7 @@ function DialogsContent(props: { outputs: Outputs }) {
                     onOpened={onOpened}
                     onButtonSelected={() => closeWith("You pressed OK.", PIKACHU)}
                     onWasClosed={onClosed}
-                    palette={dialogPalette()}
+                    palette={palette}
                     title="A wild Pikachu appeared!"
                     message={[
                         "Pikachu stores electricity in the pouches on its cheeks. When it is angry, it lets it all out at once."
@@ -458,7 +461,7 @@ function DialogsContent(props: { outputs: Outputs }) {
                             : closeWith("You chose Release. Bye bye, Pikachu!", PIKACHU)
                     }
                     onWasClosed={onClosed}
-                    palette={dialogPalette()}
+                    palette={palette}
                     title="Release Pikachu?"
                     message={["Pikachu will go back to the wild. This cannot be undone."]}
                     buttons={["Keep", "Release"]}
@@ -472,7 +475,7 @@ function DialogsContent(props: { outputs: Outputs }) {
                     }}
                     onButtonSelected={onKeyboardButton}
                     onWasClosed={onClosed}
-                    palette={dialogPalette()}
+                    palette={palette}
                     title="Nickname your Pokémon"
                     message={["What should Pikachu be called?"]}
                     buttons={["Save", "Cancel"]}
@@ -484,7 +487,7 @@ function DialogsContent(props: { outputs: Outputs }) {
                     onPin={setPin}
                     onButtonSelected={onPinButton}
                     onWasClosed={onClosed}
-                    palette={dialogPalette()}
+                    palette={palette}
                     title="Pokémon Center PIN"
                     message={pinMessage()}
                     buttons={["OK", "Cancel"]}
@@ -495,7 +498,7 @@ function DialogsContent(props: { outputs: Outputs }) {
                 <StandardProgressDialog
                     onOpened={onOpened}
                     onWasClosed={onClosed}
-                    palette={dialogPalette()}
+                    palette={palette}
                     title="Filling your Pokédex"
                     message={`Catching ${PROGRESS_COUNT} Pokémon…`}
                 />
@@ -505,7 +508,7 @@ function DialogsContent(props: { outputs: Outputs }) {
                     onOpened={onOpened}
                     onButtonSelected={onStarterButton}
                     onWasClosed={onClosed}
-                    palette={dialogPalette()}
+                    palette={palette}
                 >
                     <stdDlgTitleArea primaryTitle="Choose your starter" />
                     <stdDlgContentArea>
