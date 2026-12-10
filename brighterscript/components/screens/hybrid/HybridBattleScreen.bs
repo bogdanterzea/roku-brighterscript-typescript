@@ -162,7 +162,7 @@ function mean(samples as object) as string
     for each sample in samples
         total += sample
     end for
-    return (Int(total * 10 / samples.Count()) / 10).ToStr()
+    return Ui.oneDecimal(total / samples.Count())
 end function
 
 function onKeyEvent(key as string, press as boolean) as boolean

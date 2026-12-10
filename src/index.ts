@@ -1,5 +1,6 @@
 import { enableExceptionTagging, main, registerAnchorNode } from "@roku-sdk/rsg-ts";
 
+import { warmUpConnection } from "./lib/poke";
 import TsAboutScreen from "./screens/about/about-screen";
 import TsBenchScreen from "./screens/bench/bench-screen";
 import TsBrowseScreen from "./screens/browse/browse-screen";
@@ -18,6 +19,7 @@ import TsSearchScreen from "./screens/search/search-screen";
 // usable from BrighterScript, where the host creates it with CreateObject("roSGNode", name).
 main(() => {
     enableExceptionTagging();
+    warmUpConnection();
     registerAnchorNode(TsGridScreen);
     registerAnchorNode(TsBrowseScreen);
     registerAnchorNode(TsDetailScreen);

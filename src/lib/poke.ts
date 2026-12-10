@@ -312,6 +312,16 @@ async function fetchAndShape<T>(url: string, shape: (json: unknown) => T): Promi
     }
 }
 
+// The first fetch after launch also sets up the TLS connection, about 0.6 s on a Roku Express
+// 4K+; later requests reuse it. Opening it at startup takes that cost off the first screen.
+// The firmware already negotiates gzip and decompresses, so no Accept-Encoding is needed.
+export function warmUpConnection(): void {
+    void fetch(urls.list(0, 1), { headers: { Accept: "application/json" } }).then(
+        response => response.text(),
+        () => undefined
+    );
+}
+
 export const pokeApi = {
     list: (offset: number, limit: number) => load("list", urls.list(offset, limit), shapeList),
     index: () => load("list", urls.index(), shapeList),
