@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsBrowseScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" title="Browse" lang="bs" subtitle="RowList with row titles  ·  rows filled as they come near  ·  Timer-driven hero crossfade" />
+        <Group id="page" visible="false">
+            <Group id="hero" translation="[96, 206]">
+                <Rectangle id="heroPanel" width="1728" height="360" color="0x1A1F3DFF" />
+                <Group id="heroLayers" />
+                <Group id="heroError" visible="false" translation="[60, 96]">
+                    <Label id="heroErrorTitle" text="The featured Pokémon did not load" />
+                    <Label id="heroErrorDetail" translation="[0, 56]" width="1180" />
+                    <Label id="heroErrorHint" translation="[0, 112]" text="Press OK to try again" />
+                </Group>
+                <StatusPanel id="heroStatus" translation="[0, 130]" areaWidth="1728" />
+                <Group id="heroDots" translation="[60, 332]" />
+                <Label id="heroHint" translation="[60, 312]" height="40" vertAlign="center" text="Left / Right  switch   ·   OK  details" />
+            </Group>
+            <Group id="railsClip" translation="[80, 582]" clippingRect="[0, 0, 1760, 498]">
+                <RowList
+                    id="rails"
+                    translation="[4, 16]"
+                    itemComponentName="BrowseRailCard"
+                    numRows="2"
+                    itemSize="[1756, 308]"
+                    itemSpacing="[0, 22]"
+                    rowItemSize="[[244, 278]]"
+                    rowItemSpacing="[[0, 0]]"
+                    showRowLabel="[true]"
+                    rowLabelOffset="[[12, 0]]"
+                    rowFocusAnimationStyle="floatingFocus"
+                    vertFocusAnimationStyle="fixedFocus"
+                    drawFocusFeedback="false" />
+            </Group>
+        </Group>
+        <StatusPanel id="status" translation="[0, 420]" />
+        <Animation id="heroFade" duration="0.5" easeFunction="inOutQuad">
+            <FloatFieldInterpolator id="heroFadeIn" key="[0, 1]" keyValue="[0, 1]" />
+            <FloatFieldInterpolator id="heroFadeOut" key="[0, 1]" keyValue="[1, 0]" />
+        </Animation>
+        <Timer id="heroTimer" duration="6" repeat="true" />
+        <Timer id="artTimeout" duration="3" />
+    </children>
+</component>

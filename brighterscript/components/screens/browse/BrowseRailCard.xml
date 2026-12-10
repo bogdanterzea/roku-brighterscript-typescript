@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- RowList item for the browse rails: a PokemonCard inside a margin. A RowList clips every row at
+     the edges of its items, so without the margin the focused card's ring and scale are cut off. -->
+<component name="BrowseRailCard" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="forward" />
+        <field id="width" type="float" onChange="layout" />
+        <field id="height" type="float" onChange="layout" />
+        <field id="focusPercent" type="float" onChange="forward" />
+        <field id="rowHasFocus" type="boolean" onChange="forward" />
+        <field id="rowListHasFocus" type="boolean" onChange="forward" />
+    </interface>
+    <children>
+        <PokemonCard id="card" translation="[12, 14]" />
+    </children>
+</component>

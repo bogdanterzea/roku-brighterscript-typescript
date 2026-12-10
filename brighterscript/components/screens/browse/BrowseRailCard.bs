@@ -1,0 +1,19 @@
+const MARGIN_X = 12
+const MARGIN_Y = 14
+
+sub init()
+    m.card = m.top.findNode("card")
+end sub
+
+sub layout()
+    m.card.width = m.top.width - 2 * MARGIN_X
+    m.card.height = m.top.height - 2 * MARGIN_Y
+end sub
+
+sub forward()
+    m.card.itemContent = m.top.itemContent
+    m.card.focusPercent = m.top.focusPercent
+    ' Every row keeps a focusPercent of 1 on the card it last focused, so only the row that holds
+    ' focus may draw its ring.
+    m.card.rowListHasFocus = m.top.rowListHasFocus and m.top.rowHasFocus
+end sub

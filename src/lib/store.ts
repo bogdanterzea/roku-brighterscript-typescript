@@ -24,7 +24,7 @@ async function section() {
     return { registry, section: registry.create(SECTION) };
 }
 
-async function readJson(key: string): Promise<unknown> {
+export async function readJson(key: string): Promise<unknown> {
     const { section: store } = await section();
     const raw = store.read(key);
     if (raw === null) return undefined;
@@ -35,7 +35,7 @@ async function readJson(key: string): Promise<unknown> {
     }
 }
 
-async function writeJson(key: string, value: unknown): Promise<void> {
+export async function writeJson(key: string, value: unknown): Promise<void> {
     const { registry, section: store } = await section();
     store.write(key, JSON.stringify(value));
     await registry.flush();
