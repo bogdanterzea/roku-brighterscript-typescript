@@ -1,0 +1,161 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const RESULT_LIMIT = 60
+const PREVIEW_COUNT = 24
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    m.keyboard = m.top.findNode("keyboard")
+    m.grid = m.top.findNode("grid")
+    m.status = m.top.findNode("status")
+    m.resultsLabel = m.top.findNode("resultsLabel")
+    m.resultsLabel.font = Theme.font(22, true)
+    m.resultsLabel.color = m.colors.pokeYellow
+    m.queryLabel = m.top.findNode("queryLabel")
+    m.queryLabel.font = Theme.font(40, true)
+    tip = m.top.findNode("tip")
+    tip.font = Theme.font(24)
+    tip.color = m.colors.textMuted
+    m.debounce = m.top.findNode("debounce")
+    m.digitsOnly = CreateObject("roRegex", "^[0-9]+$", "")
+    m.index = invalid
+    m.keyboard.observeField("text", "onTyped")
+    m.debounce.observeField("fire", "applyQuery")
+    m.grid.observeField("itemSelected", "onItemSelected")
+    m.status.observeField("retry", "loadIndex")
+    focusOn(m.keyboard)
+    loadIndex()
+end sub
+
+sub loadIndex()
+    m.status.state = "loading"
+    m.status.message = "Loading the Pokédex index…"
+    m.status.detail = ""
+    m.grid.visible = false
+    m.indexClock = CreateObject("roTimespan")
+    Api.request(Poke.indexUrl(), "list", "onIndex")
+end sub
+
+sub onIndex(event as object)
+    response = event.getData()
+    if not response.ok
+        m.status.state = "error"
+        m.status.message = "The search index did not load"
+        m.status.detail = response.error
+        focusOn(m.status)
+        return
+    end if
+    m.index = response.data.items
+    m.indexMs = m.indexClock.TotalMilliseconds()
+    m.indexFromCache = response.fromCache
+    focusOn(m.keyboard)
+    applyQuery()
+end sub
+
+sub onTyped()
+    m.debounce.control = "stop"
+    m.debounce.control = "start"
+end sub
+
+sub applyQuery()
+    if m.index = invalid then return
+    typed = m.keyboard.text.Trim()
+    clock = CreateObject("roTimespan")
+    matches = filterIndex(LCase(typed).Replace(" ", "-"))
+    filterMicroseconds = clock.TotalMicroseconds()
+    showResults(matches)
+
+    if typed = ""
+        m.resultsLabel.text = `THE FIRST ${PREVIEW_COUNT} POKÉMON`
+        m.queryLabel.text = "Type a name or a Pokédex number"
+        m.queryLabel.color = m.colors.textFaint
+        loaded = "served from cache"
+        if not m.indexFromCache then loaded = "loaded in " + Ui.formatMs(m.indexMs)
+        m.header.metrics = `${m.index.Count()} names indexed  ·  ${loaded}`
+        return
+    end if
+
+    m.resultsLabel.text = "RESULTS FOR"
+    if matches.Count() > RESULT_LIMIT then m.resultsLabel.text = `RESULTS FOR  ·  SHOWING THE FIRST ${RESULT_LIMIT}`
+    m.queryLabel.text = `“${typed}”`
+    m.queryLabel.color = m.colors.text
+    noun = "matches"
+    if matches.Count() = 1 then noun = "match"
+    m.header.metrics = `${matches.Count()} ${noun}  ·  filtered in ${Ui.formatMicroseconds(filterMicroseconds)}`
+    if matches.Count() = 0
+        m.status.state = "empty"
+        m.status.message = `No Pokémon match “${typed}”`
+        m.status.detail = `Try part of a name, or a number from 1 to ${Poke.maxId()}.`
+    end if
+end sub
+
+' A number finds that Pokédex entry first; names are matched as substrings, which also
+' catches the few names that contain digits (porygon2).
+function filterIndex(query as string) as object
+    if query = ""
+        preview = []
+        for each item in m.index
+            if preview.Count() = PREVIEW_COUNT then exit for
+            preview.Push(item)
+        end for
+        return preview
+    end if
+    digits = query
+    if Left(digits, 1) = "#" then digits = Mid(digits, 2)
+    wantedId = -1
+    if m.digitsOnly.IsMatch(digits) then wantedId = digits.ToInt()
+    exact = invalid
+    matches = []
+    for each item in m.index
+        if item.id = wantedId
+            exact = item
+        else if Instr(1, item.name, query) > 0
+            matches.Push(item)
+        end if
+    end for
+    if exact <> invalid then matches.Unshift(exact)
+    return matches
+end function
+
+sub showResults(matches as object)
+    content = CreateObject("roSGNode", "ContentNode")
+    shown = matches.Count()
+    if shown > RESULT_LIMIT then shown = RESULT_LIMIT
+    for i = 0 to shown - 1
+        item = matches[i]
+        node = content.createChild("ContentNode")
+        node.id = item.id.ToStr()
+        node.title = item.title
+        node.shortDescriptionLine1 = item.number
+        node.hdPosterUrl = Poke.artworkUrl(item.id)
+    end for
+    m.grid.content = content
+    m.grid.visible = shown > 0
+    m.status.state = "hidden"
+end sub
+
+sub onItemSelected()
+    node = m.grid.content.getChild(m.grid.itemSelected)
+    if node <> invalid then openScreen("BsDetailScreen", { id: node.id.ToInt() })
+end sub
+
+' The keyboard and the grid handle their own arrows; a key either of them leaves unused at
+' its edge bubbles up to here.
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "right" and m.keyboard.isInFocusChain()
+        if m.grid.visible
+            focusOn(m.grid)
+        else if m.status.state = "error"
+            focusOn(m.status)
+        end if
+        return true
+    else if key = "left" and (m.grid.hasFocus() or m.status.hasFocus())
+        focusOn(m.keyboard)
+        return true
+    end if
+    return key = "up" or key = "down" or key = "left" or key = "right"
+end function
