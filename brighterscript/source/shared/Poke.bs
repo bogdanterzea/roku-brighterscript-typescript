@@ -5,16 +5,15 @@ namespace Poke
 
     const API = "https://pokeapi.co/api/v2"
     const SPRITES = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
-    const CRIES = "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest"
     ' National Pokédex size. The API also lists alternate forms with ids from 10001 up; they are skipped.
-    const MAX_ID = 1025
+    const POKEDEX_SIZE = 1025
 
     function listUrl(offset as integer, limit as integer) as string
         return `${Poke.API}/pokemon?offset=${offset}&limit=${limit}`
     end function
 
     function indexUrl() as string
-        return `${Poke.API}/pokemon?offset=0&limit=${Poke.MAX_ID}`
+        return `${Poke.API}/pokemon?offset=0&limit=${Poke.POKEDEX_SIZE}`
     end function
 
     function pokemonUrl(id as integer) as string
@@ -37,16 +36,16 @@ namespace Poke
         return `${Poke.SPRITES}/other/official-artwork/${id}.png`
     end function
 
+    function shinyArtworkUrl(id as integer) as string
+        return `${Poke.SPRITES}/other/official-artwork/shiny/${id}.png`
+    end function
+
     function spriteUrl(id as integer) as string
         return `${Poke.SPRITES}/${id}.png`
     end function
 
-    function cryUrl(id as integer) as string
-        return `${Poke.CRIES}/${id}.ogg`
-    end function
-
     function maxId() as integer
-        return Poke.MAX_ID
+        return Poke.POKEDEX_SIZE
     end function
 
     function idFromUrl(url as string) as integer
@@ -97,10 +96,10 @@ namespace Poke
         if GetInterface(results, "ifArray") <> invalid
             for each entry in results
                 item = Poke.summary(AsText(entry?.name), AsText(entry?.url))
-                if item.id > 0 and item.id <= Poke.MAX_ID then items.Push(item)
+                if item.id > 0 and item.id <= Poke.POKEDEX_SIZE then items.Push(item)
             end for
         end if
-        count = Poke.MAX_ID
+        count = Poke.POKEDEX_SIZE
         if GetInterface(total, "ifInt") <> invalid and total < count then count = total
         return { total: count, items: items }
     end function
@@ -137,7 +136,6 @@ namespace Poke
             abilities: abilities,
             stats: stats,
             statTotal: total,
-            cry: AsText(json?.cries?.latest),
             speciesId: Poke.idFromUrl(AsText(json?.species?.url))
         }
     end function
@@ -179,7 +177,7 @@ namespace Poke
         item = Poke.summary(AsText(link?.species?.name), AsText(link?.species?.url))
         item.depth = depth
         item.detail = Poke.evolutionDetail(link?.evolution_details?[0])
-        if item.id > 0 and item.id <= Poke.MAX_ID then stages.Push(item)
+        if item.id > 0 and item.id <= Poke.POKEDEX_SIZE then stages.Push(item)
         for each child in AsList(link?.evolves_to)
             Poke.collectStages(child, depth + 1, stages)
         end for
@@ -202,7 +200,7 @@ namespace Poke
         items = []
         for each slot in AsList(json.pokemon)
             item = Poke.summary(AsText(slot?.pokemon?.name), AsText(slot?.pokemon?.url))
-            if item.id > 0 and item.id <= Poke.MAX_ID then items.Push(item)
+            if item.id > 0 and item.id <= Poke.POKEDEX_SIZE then items.Push(item)
         end for
         return { name: AsText(json.name), title: Poke.title(AsText(json.name)), items: items }
     end function

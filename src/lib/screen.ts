@@ -1,3 +1,4 @@
+import type { AnchorNodeFieldValueObject } from "@roku-sdk/interfaces";
 import { FieldType } from "@roku-sdk/rsg-ts";
 
 // The contract every TypeScript screen shares with the BrighterScript host
@@ -23,7 +24,6 @@ export function screenDescriptor<const Name extends string>(componentName: Name)
     };
 }
 
-export interface NavigateRequest {
-    component: string;
-    params?: Record<string, string | number | boolean>;
-}
+// A type alias rather than an interface: only object types without declared members are
+// assignable to the index signature an Object output field takes.
+export type ScreenParams = AnchorNodeFieldValueObject;

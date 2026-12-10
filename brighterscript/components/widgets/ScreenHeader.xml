@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ScreenHeader" extends="Group">
+    <interface>
+        <field id="title" type="string" onChange="onTitle" />
+        <field id="subtitle" type="string" onChange="onSubtitle" />
+        <field id="lang" type="string" value="bs" onChange="onLang" />
+        <field id="metrics" type="string" onChange="onMetrics" />
+    </interface>
+    <children>
+        <Label id="titleLabel" translation="[96, 52]" />
+        <Group id="badge" translation="[98, 128]">
+            <Rectangle id="badgeBackground" height="40" />
+            <Label id="badgeLabel" height="40" vertAlign="center" translation="[18, 0]" />
+        </Group>
+        <Label id="subtitleLabel" translation="[0, 130]" height="40" vertAlign="center" />
+        <Group id="metricsChip" translation="[1824, 60]" visible="false">
+            <Rectangle id="metricsBackground" height="52" color="0xFFFFFF14" />
+            <Label id="metricsLabel" height="52" vertAlign="center" translation="[24, 0]" />
+        </Group>
+    </children>
+</component>

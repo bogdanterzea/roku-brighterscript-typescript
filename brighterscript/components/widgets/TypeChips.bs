@@ -1,0 +1,23 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub build()
+    m.top.removeChildrenIndex(m.top.getChildCount(), 0)
+    height = m.top.chipHeight
+    x = 0
+    for each typeName in m.top.types
+        chip = m.top.createChild("Group")
+        chip.translation = [x, 0]
+        label = Ui.label(UCase(typeName), m.top.fontSize, Theme.typeTextColor(typeName), true)
+        width = label.boundingRect().width + 40
+        background = chip.createChild("Rectangle")
+        background.width = width
+        background.height = height
+        background.color = Theme.typeColor(typeName)
+        Ui.round(background, height / 2)
+        label.translation = [20, 0]
+        label.height = height
+        label.vertAlign = "center"
+        chip.appendChild(label)
+        x += width + 14
+    end for
+end sub

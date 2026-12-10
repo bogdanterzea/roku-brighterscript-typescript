@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Loading, error and empty states. In the error state it holds focus and fires `retry` on OK. -->
+<component name="StatusPanel" extends="Group">
+    <interface>
+        <field id="state" type="string" value="hidden" onChange="onState" />
+        <field id="message" type="string" onChange="onState" />
+        <field id="detail" type="string" onChange="onState" />
+        <field id="areaWidth" type="float" value="1920" onChange="onState" />
+        <field id="retry" type="boolean" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Group id="content">
+            <Group id="spinnerPivot">
+                <Poster id="spinner" uri="pkg:/images/spinner.png" width="96" height="96" translation="[-48, -48]" />
+            </Group>
+            <Poster id="emptyArt" uri="pkg:/images/placeholder.png" width="160" height="160" translation="[-80, -80]" />
+            <Label id="messageLabel" horizAlign="center" wrap="true" />
+            <Label id="detailLabel" horizAlign="center" wrap="true" />
+            <LabButton id="retryButton" buttonWidth="260" />
+        </Group>
+        <Animation id="spin" duration="1" repeat="true" easeFunction="linear">
+            <FloatFieldInterpolator key="[0, 1]" keyValue="[0, -6.2832]" fieldToInterp="spinnerPivot.rotation" />
+        </Animation>
+    </children>
+</component>

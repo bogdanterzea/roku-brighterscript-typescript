@@ -1,0 +1,87 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const PAGE_SIZE = 60
+' Start the next page while the viewer is still three rows away from the end.
+const PREFETCH_DISTANCE = 18
+
+sub init()
+    m.header = m.top.findNode("header")
+    m.grid = m.top.findNode("grid")
+    m.status = m.top.findNode("status")
+    m.content = CreateObject("roSGNode", "ContentNode")
+    m.grid.content = m.content
+    m.total = Poke.maxId()
+    m.loaded = 0
+    m.loading = false
+    m.openedAt = CreateObject("roTimespan")
+    m.firstPaintMs = -1
+    m.grid.observeField("itemFocused", "onItemFocused")
+    m.grid.observeField("itemSelected", "onItemSelected")
+    m.status.observeField("retry", "loadNextPage")
+    loadNextPage()
+end sub
+
+sub loadNextPage()
+    if m.loading or m.loaded >= m.total then return
+    m.loading = true
+    if m.loaded = 0
+        m.status.state = "loading"
+        m.status.message = "Catching Pokémon…"
+        m.status.detail = ""
+    end if
+    limit = PAGE_SIZE
+    if m.loaded + limit > m.total then limit = m.total - m.loaded
+    Api.request(Poke.listUrl(m.loaded, limit), "list", "onPage")
+end sub
+
+sub onPage(event as object)
+    response = event.getData()
+    m.loading = false
+    if not response.ok
+        if m.loaded = 0
+            m.status.state = "error"
+            m.status.message = "The Pokédex did not load"
+            m.status.detail = response.error
+            focusOn(m.status)
+        else
+            showToast("Could not load more Pokémon: " + response.error)
+        end if
+        return
+    end if
+
+    for each item in response.data.items
+        node = m.content.createChild("ContentNode")
+        node.id = item.id.ToStr()
+        node.title = item.title
+        node.shortDescriptionLine1 = item.number
+        node.hdPosterUrl = Poke.artworkUrl(item.id)
+    end for
+    m.loaded = m.content.getChildCount()
+
+    if m.firstPaintMs < 0
+        m.firstPaintMs = m.openedAt.TotalMilliseconds()
+        m.status.state = "hidden"
+        focusOn(m.grid)
+    end if
+    m.lastResponse = response
+    showMetrics()
+end sub
+
+sub showMetrics()
+    response = m.lastResponse
+    position = m.grid.itemFocused + 1
+    if position < 1 then position = 1
+    m.header.metrics = `${position} / ${m.total}  ·  ${m.loaded} loaded  ·  first paint ${Ui.formatMs(m.firstPaintMs)}  ·  last page ${Ui.formatMs(response.networkMs)} + parse ${Ui.formatMs(response.parseMs)}`
+end sub
+
+sub onItemFocused()
+    if m.grid.itemFocused >= m.loaded - PREFETCH_DISTANCE then loadNextPage()
+    if m.lastResponse <> invalid then showMetrics()
+end sub
+
+sub onItemSelected()
+    node = m.content.getChild(m.grid.itemSelected)
+    if node <> invalid then openScreen("BsDetailScreen", { id: node.id.ToInt() })
+end sub

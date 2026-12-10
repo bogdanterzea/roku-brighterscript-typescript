@@ -11,6 +11,9 @@ importers:
       '@roku-sdk/components':
         specifier: ^2.20.0
         version: 2.20.0
+      '@roku-sdk/flex-grid':
+        specifier: ^3.5.0
+        version: 3.5.0(@roku-sdk/common@2.20.0)(@roku-sdk/components@2.20.0)(@roku-sdk/interfaces@2.20.0)(@roku-sdk/navigation@2.20.0)(@roku-sdk/runtime@2.20.0)(@roku-sdk/solid@2.20.0)
       '@roku-sdk/interfaces':
         specifier: ^2.20.0
         version: 2.20.0
@@ -21,6 +24,9 @@ importers:
         specifier: ^2.20.0
         version: 2.20.0
       '@roku-sdk/runtime':
+        specifier: ^2.20.0
+        version: 2.20.0
+      '@roku-sdk/slideshow':
         specifier: ^2.20.0
         version: 2.20.0
       '@roku-sdk/solid':
@@ -1284,6 +1290,17 @@ packages:
     resolution: {integrity: sha512-mp5eIKHdnYckHM2cvyBSYfL0UafyR22MyQmq3L4GkQzKSKWeL9iwpAUKwwfPw2GzoXtBLM4JB87oBlHDSdS0lA==}
     engines: {node: '>=24.0.0', npm: '>=8.5.0'}
 
+  '@roku-sdk/flex-grid@3.5.0':
+    resolution: {integrity: sha512-0kfrAY1exDdxgU6p7RJLz60SPc8fJp6UdXM6paACoOI1D/9MrUB5f+XifLKhfZzr/DtZwF8afDGUEvfri8ipXg==}
+    engines: {node: '>=24.0.0', npm: '>=8.5.0'}
+    peerDependencies:
+      '@roku-sdk/common': ^2.20.0
+      '@roku-sdk/components': ^2.20.0
+      '@roku-sdk/interfaces': ^2.20.0
+      '@roku-sdk/navigation': ^2.20.0
+      '@roku-sdk/runtime': ^2.20.0
+      '@roku-sdk/solid': ^2.20.0
+
   '@roku-sdk/interfaces@2.20.0':
     resolution: {integrity: sha512-DcffzJHDVWAAfdTdXGPy5ycmP8SWtXxRDFKqZPidCayK0JxjBDLFw8K0WjA1487qchd6DDj6+T3aIBDgGvJkQA==}
     engines: {node: '>=24.0.0', npm: '>=8.5.0'}
@@ -1307,6 +1324,9 @@ packages:
   '@roku-sdk/sdk-config@2.20.0':
     resolution: {integrity: sha512-tPmz6vhmRdEiF4RQxjGnwFUd+zfFiane7K8GsG6WzpGI1sAzjQnEidmlfywscpnHcRvPq+qBA1pue5Ttx3xYug==}
     engines: {node: '>=24.0.0', npm: '>=8.5.0'}
+
+  '@roku-sdk/slideshow@2.20.0':
+    resolution: {integrity: sha512-dZL6oL8bqNTTCTQYnWuycrJCqAQ/PMr9scuRtOaTgpoW4ZzGe6OaVqa1wgVrf8bvwhsoJnnZNfrzX2r0hcTNoA==}
 
   '@roku-sdk/solid@2.20.0':
     resolution: {integrity: sha512-UGTK1wo9t+SAGjKDQbHwJb1Oz4874I0euRp1Kj79+7AadI2kJ6MHb2pfBIFWVwZEaDQfc048nkPk1ARgn7yeQg==}
@@ -4709,6 +4729,15 @@ snapshots:
       - supports-color
       - ts-node
 
+  '@roku-sdk/flex-grid@3.5.0(@roku-sdk/common@2.20.0)(@roku-sdk/components@2.20.0)(@roku-sdk/interfaces@2.20.0)(@roku-sdk/navigation@2.20.0)(@roku-sdk/runtime@2.20.0)(@roku-sdk/solid@2.20.0)':
+    dependencies:
+      '@roku-sdk/common': 2.20.0
+      '@roku-sdk/components': 2.20.0
+      '@roku-sdk/interfaces': 2.20.0
+      '@roku-sdk/navigation': 2.20.0
+      '@roku-sdk/runtime': 2.20.0
+      '@roku-sdk/solid': 2.20.0
+
   '@roku-sdk/interfaces@2.20.0': {}
 
   '@roku-sdk/native@2.20.0':
@@ -4744,6 +4773,14 @@ snapshots:
   '@roku-sdk/sdk-config@2.20.0':
     dependencies:
       esbuild: 0.28.2
+
+  '@roku-sdk/slideshow@2.20.0':
+    dependencies:
+      '@roku-sdk/common': 2.20.0
+      '@roku-sdk/components': 2.20.0
+      '@roku-sdk/interfaces': 2.20.0
+      '@roku-sdk/navigation': 2.20.0
+      '@roku-sdk/solid': 2.20.0
 
   '@roku-sdk/solid@2.20.0':
     dependencies:

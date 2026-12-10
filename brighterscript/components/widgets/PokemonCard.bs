@@ -1,0 +1,85 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.body = m.top.findNode("body")
+    m.background = m.top.findNode("background")
+    m.halo = m.top.findNode("halo")
+    m.art = m.top.findNode("art")
+    m.number = m.top.findNode("number")
+    m.number.font = Theme.font(22, true)
+    m.number.color = m.colors.textFaint
+    m.name = m.top.findNode("name")
+    m.name.font = Theme.font(28, true)
+    m.name.color = m.colors.text
+    m.isFocused = false
+end sub
+
+' Two Effect nodes made once and swapped: rebuilding an Effect on every focusPercent
+' tick would re-run its shader setup for each frame of the scroll animation.
+sub layout()
+    width = m.top.width
+    height = m.top.height
+    if width <= 0 or height <= 0 then return
+    m.background.width = width
+    m.background.height = height
+    m.restingEffect = makeEffect(24, 0, "0x00000000")
+    m.focusedEffect = makeEffect(24, 5, m.colors.pokeYellow)
+    m.background.effect = m.restingEffect
+
+    artSize = height - 96
+    if artSize > width - 40 then artSize = width - 40
+    haloSize = artSize - 8
+    m.halo.width = haloSize
+    m.halo.height = haloSize
+    m.halo.translation = [(width - haloSize) / 2, 18]
+    Ui.round(m.halo, haloSize / 2)
+    m.art.width = artSize
+    m.art.height = artSize
+    m.art.loadWidth = artSize
+    m.art.loadHeight = artSize
+    m.art.translation = [(width - artSize) / 2, 14]
+    m.number.translation = [22, height - 76]
+    m.number.width = width - 44
+    m.name.translation = [22, height - 48]
+    m.name.width = width - 44
+    m.body.scaleRotateCenter = [width / 2, height / 2]
+end sub
+
+function makeEffect(radius as float, borderWidth as float, borderColor as string) as object
+    ' bs:disable-next-line: 1128
+    effect = CreateObject("roSGNode", "Effect")
+    if effect = invalid then return invalid
+    effect.borderRadius = radius
+    effect.borderWidth = borderWidth
+    effect.borderColor = borderColor
+    return effect
+end function
+
+sub onContent()
+    content = m.top.itemContent
+    if content = invalid then return
+    m.name.text = content.title
+    m.number.text = content.shortDescriptionLine1
+    m.art.uri = content.hdPosterUrl
+end sub
+
+sub onFocus()
+    listFocused = m.top.gridHasFocus or m.top.rowListHasFocus
+    percent = m.top.focusPercent
+    if not listFocused then percent = 0
+    scale = 1 + 0.06 * percent
+    m.body.scale = [scale, scale]
+    focused = percent > 0.5
+    if focused = m.isFocused then return
+    m.isFocused = focused
+    if focused
+        m.background.color = m.colors.surfaceRaised
+        m.background.effect = m.focusedEffect
+        m.name.color = m.colors.pokeYellow
+    else
+        m.background.color = m.colors.surface
+        m.background.effect = m.restingEffect
+        m.name.color = m.colors.text
+    end if
+end sub

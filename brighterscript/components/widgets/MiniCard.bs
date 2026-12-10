@@ -1,0 +1,67 @@
+import "pkg:/source/shared/Ui.bs"
+import "pkg:/source/shared/Poke.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.body = m.top.findNode("body")
+    m.background = m.top.findNode("background")
+    m.art = m.top.findNode("art")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.titleLabel.font = Theme.font(24, true)
+    m.detailLabel = m.top.findNode("detailLabel")
+    m.detailLabel.font = Theme.font(20)
+    m.detailLabel.color = m.colors.textMuted
+    layout()
+end sub
+
+sub layout()
+    size = m.top.cardSize
+    m.background.width = size
+    m.background.height = size
+    m.restingEffect = Ui.round(m.background, 22).effect
+    ' bs:disable-next-line: 1128
+    m.focusedEffect = CreateObject("roSGNode", "Effect")
+    if m.focusedEffect <> invalid
+        m.focusedEffect.borderRadius = 22
+        m.focusedEffect.borderWidth = 4
+        m.focusedEffect.borderColor = m.colors.pokeYellow
+    end if
+    artSize = size - 24
+    m.art.width = artSize
+    m.art.height = artSize
+    m.art.loadWidth = artSize
+    m.art.loadHeight = artSize
+    m.art.translation = [12, 12]
+    m.body.scaleRotateCenter = [size / 2, size / 2]
+    m.titleLabel.width = size + 40
+    m.titleLabel.translation = [-20, size + 10]
+    m.detailLabel.width = size + 40
+    m.detailLabel.translation = [-20, size + 42]
+    paint()
+end sub
+
+sub onPokemon()
+    if m.top.pokemonId > 0 then m.art.uri = Poke.artworkUrl(m.top.pokemonId)
+end sub
+
+sub onText()
+    m.titleLabel.text = m.top.title
+    m.detailLabel.text = m.top.detail
+end sub
+
+sub paint()
+    if m.top.focused
+        m.body.scale = [1.08, 1.08]
+        m.background.color = m.colors.surfaceRaised
+        if m.focusedEffect <> invalid then m.background.effect = m.focusedEffect
+    else
+        m.body.scale = [1, 1]
+        m.background.color = m.colors.surface
+        if m.restingEffect <> invalid then m.background.effect = m.restingEffect
+    end if
+    if m.top.current
+        m.titleLabel.color = m.colors.pokeYellow
+    else
+        m.titleLabel.color = m.colors.text
+    end if
+end sub

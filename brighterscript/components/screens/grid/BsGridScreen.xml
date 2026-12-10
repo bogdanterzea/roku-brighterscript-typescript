@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsGridScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" title="Pokédex" lang="bs" subtitle="MarkupGrid  ·  pages of 60 as you scroll  ·  artwork decoded at card size" />
+        <MarkupGrid
+            id="grid"
+            translation="[109, 214]"
+            itemComponentName="PokemonCard"
+            numColumns="6"
+            numRows="3"
+            itemSize="[262, 256]"
+            itemSpacing="[26, 24]"
+            drawFocusFeedback="false"
+            vertFocusAnimationStyle="floatingFocus" />
+        <StatusPanel id="status" translation="[0, 420]" />
+    </children>
+</component>

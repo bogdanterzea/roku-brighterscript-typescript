@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- One request to the API worker. The caller observes `response`; the worker writes it once. -->
+<!-- One request to the API worker. The caller observes `response`; the worker writes it once.
+     `accepted` exists because the worker's `request` field fires again every time a field of
+     the ticket it points at changes, including the worker's own writes. -->
 <component name="ApiTicket" extends="Node">
     <interface>
         <field id="url" type="string" />
         <field id="shape" type="string" value="raw" />
         <field id="response" type="assocarray" />
+        <field id="accepted" type="boolean" />
     </interface>
 </component>

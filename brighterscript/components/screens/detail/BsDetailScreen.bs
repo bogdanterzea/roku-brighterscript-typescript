@@ -1,0 +1,353 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Store.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const BAR_WIDTH = 600
+const STAT_MAX = 200
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    m.page = m.top.findNode("page")
+    m.halo = m.top.findNode("halo")
+    m.art = m.top.findNode("art")
+    m.status = m.top.findNode("status")
+    m.reveal = m.top.findNode("reveal")
+    m.statsAnim = m.top.findNode("statsAnim")
+    m.status.observeField("retry", "reload")
+    styleText()
+    buildActions()
+    m.focusables = []
+    m.focusIndex = 0
+    m.tickets = []
+    m.id = 0
+    m.top.observeField("params", "onParams")
+end sub
+
+sub styleText()
+    style("number", 30, true, m.colors.pokeYellow)
+    style("name", 80, true, m.colors.text)
+    style("genus", 30, false, m.colors.textMuted)
+    style("flavor", 28, false, m.colors.text)
+    style("evolutionTitle", 22, true, m.colors.pokeYellow)
+end sub
+
+sub style(id as string, size as integer, bold as boolean, color as string)
+    node = m.top.findNode(id)
+    node.font = Theme.font(size, bold)
+    node.color = color
+end sub
+
+sub buildActions()
+    actions = m.top.findNode("actions")
+    m.favoriteButton = addAction(actions, "Add to favorites", 0, 330)
+    m.shinyButton = addAction(actions, "Shiny form", 350, 240)
+    m.previousButton = addAction(actions, "Previous", 610, 190)
+    m.nextButton = addAction(actions, "Next", 820, 170)
+end sub
+
+function addAction(parent as object, text as string, x as integer, width as integer) as object
+    button = parent.createChild("LabButton")
+    button.translation = [x, 0]
+    button.buttonWidth = width
+    button.accent = m.colors.brighterscript
+    button.text = text
+    return button
+end function
+
+sub onParams()
+    id = AsWhole(m.top.params?.id)
+    if id < 1 or id > Poke.maxId() then id = 25
+    load(id)
+end sub
+
+sub reload()
+    load(m.id)
+end sub
+
+sub load(id as integer)
+    for each ticket in m.tickets
+        Api.cancel(ticket)
+    end for
+    m.id = id
+    m.clock = CreateObject("roTimespan")
+    m.pending = 2
+    m.requestCount = 2
+    m.pokemon = invalid
+    m.species = invalid
+    m.page.opacity = 0
+    m.status.state = "loading"
+    m.status.message = "Looking up " + Poke.numberLabel(id) + "…"
+    m.status.detail = ""
+    m.shiny = false
+    m.shinyButton.text = "Shiny form"
+    m.art.uri = Poke.artworkUrl(id)
+    m.tickets = [
+        Api.request(Poke.pokemonUrl(id), "pokemon", "onPokemon", { id: id }),
+        Api.request(Poke.speciesUrl(id), "species", "onSpecies", { id: id })
+    ]
+    m.header.metrics = ""
+end sub
+
+function isCurrent(event as object) as boolean
+    return AsWhole(event.getRoSGNode().context?.id) = m.id
+end function
+
+sub onPokemon(event as object)
+    if not isCurrent(event) then return
+    response = event.getData()
+    settle()
+    if not response.ok
+        m.status.state = "error"
+        m.status.message = "Could not load " + Poke.numberLabel(m.id)
+        m.status.detail = response.error
+        focusOn(m.status)
+        return
+    end if
+    pokemon = response.data
+    m.pokemon = pokemon
+    m.top.findNode("number").text = pokemon.number
+    m.top.findNode("name").text = pokemon.title
+    m.top.findNode("types").types = pokemon.types
+    primary = pokemon.types[0]
+    if primary <> invalid then m.halo.color = Left(Theme.typeColor(primary), 8) + "40"
+    Ui.round(m.halo, 280)
+    showFacts(pokemon, m.species)
+    showStats(pokemon)
+    refreshFavorite()
+    m.status.state = "hidden"
+    m.reveal.control = "start"
+    m.statsAnim.control = "start"
+    rebuildFocusChain()
+end sub
+
+sub onSpecies(event as object)
+    if not isCurrent(event) then return
+    response = event.getData()
+    if not response.ok
+        settle()
+        showToast("Species details did not load: " + response.error)
+        return
+    end if
+    species = response.data
+    m.species = species
+    genus = species.genus
+    if species.legendary then genus += "  ·  Legendary"
+    if species.mythical then genus += "  ·  Mythical"
+    m.top.findNode("genus").text = genus
+    m.top.findNode("flavor").text = species.flavorText
+    if m.pokemon <> invalid then showFacts(m.pokemon, species)
+    if species.evolutionChainId > 0
+        m.pending += 1
+        m.requestCount += 1
+        m.tickets.Push(Api.request(Poke.evolutionUrl(species.evolutionChainId), "evolution", "onEvolution", { id: m.id }))
+    end if
+    settle()
+end sub
+
+sub onEvolution(event as object)
+    if not isCurrent(event) then return
+    response = event.getData()
+    settle()
+    if response.ok then showEvolutions(response.data.stages)
+end sub
+
+' Called once per finished request; the last one reports how long the whole screen took.
+sub settle()
+    m.pending -= 1
+    if m.pending = 0
+        m.header.metrics = `${m.requestCount} requests in parallel  ·  ready in ${Ui.formatMs(m.clock.TotalMilliseconds())}`
+    end if
+end sub
+
+sub showFacts(pokemon as object, species as dynamic)
+    facts = m.top.findNode("facts")
+    facts.removeChildrenIndex(facts.getChildCount(), 0)
+    entries = [
+        ["HEIGHT", `${pokemon.heightM} m`],
+        ["WEIGHT", `${pokemon.weightKg} kg`],
+        ["BASE XP", pokemon.baseExperience.ToStr()]
+    ]
+    if species <> invalid
+        entries.Push(["GENERATION", species.generation])
+        entries.Push(["CAPTURE RATE", species.captureRate.ToStr()])
+    end if
+    x = 0
+    for each entry in entries
+        label = Ui.label(entry[0], 20, m.colors.textFaint, true)
+        label.translation = [x, 0]
+        facts.appendChild(label)
+        value = Ui.label(entry[1], 32, m.colors.text, true)
+        value.translation = [x, 30]
+        facts.appendChild(value)
+        x += 200
+    end for
+end sub
+
+sub showStats(pokemon as object)
+    stats = m.top.findNode("stats")
+    stats.removeChildrenIndex(stats.getChildCount(), 0)
+    m.statsAnim.removeChildrenIndex(m.statsAnim.getChildCount(), 0)
+    y = 0
+    for each stat in pokemon.stats
+        label = Ui.label(stat.label, 24, m.colors.textMuted)
+        label.translation = [0, y]
+        stats.appendChild(label)
+        value = Ui.label(stat.value.ToStr(), 24, m.colors.text, true)
+        value.translation = [130, y]
+        value.width = 60
+        value.horizAlign = "right"
+        stats.appendChild(value)
+        track = stats.createChild("Rectangle")
+        track.translation = [220, y + 9]
+        track.width = BAR_WIDTH
+        track.height = 14
+        track.color = "0xFFFFFF14"
+        Ui.round(track, 7)
+        fill = stats.createChild("Rectangle")
+        fill.id = "bar" + stat.key
+        fill.translation = [220, y + 9]
+        fill.height = 14
+        fill.width = 0
+        fill.color = statColor(stat.value)
+        Ui.round(fill, 7)
+        target = stat.value / STAT_MAX * BAR_WIDTH
+        if target > BAR_WIDTH then target = BAR_WIDTH
+        tween = m.statsAnim.createChild("FloatFieldInterpolator")
+        tween.key = [0, 1]
+        tween.keyValue = [0, target]
+        tween.fieldToInterp = fill.id + ".width"
+        y += 38
+    end for
+    total = Ui.label(`TOTAL  ${pokemon.statTotal}`, 22, m.colors.textFaint, true)
+    total.translation = [BAR_WIDTH + 250, 0]
+    stats.appendChild(total)
+end sub
+
+function statColor(value as integer) as string
+    if value < 50 then return m.colors.danger
+    if value < 80 then return m.colors.warning
+    if value < 110 then return m.colors.pokeYellow
+    return m.colors.success
+end function
+
+sub showEvolutions(stages as object)
+    row = m.top.findNode("evolutionRow")
+    row.removeChildrenIndex(row.getChildCount(), 0)
+    m.evolutionCards = []
+    x = 0
+    for each stage in stages
+        if m.evolutionCards.Count() = 4 then exit for
+        card = row.createChild("MiniCard")
+        card.translation = [x, 0]
+        card.cardSize = 128
+        card.pokemonId = stage.id
+        card.title = stage.title
+        card.detail = stage.detail
+        card.current = stage.id = m.id
+        m.evolutionCards.Push(card)
+        x += 168
+    end for
+    if stages.Count() > 4
+        more = Ui.label(`+${stages.Count() - 4} more`, 24, m.colors.textMuted, true)
+        more.translation = [x, 50]
+        row.appendChild(more)
+    end if
+    m.top.findNode("evolutions").visible = stages.Count() > 1
+    rebuildFocusChain()
+end sub
+
+' One horizontal chain: the evolution tiles on the left, then the action buttons.
+sub rebuildFocusChain()
+    previous = m.focusables[m.focusIndex]
+    m.focusables = []
+    if m.evolutionCards <> invalid and m.evolutionCards.Count() > 1
+        for each card in m.evolutionCards
+            m.focusables.Push(card)
+        end for
+    end if
+    firstAction = m.focusables.Count()
+    m.focusables.Append([m.favoriteButton, m.shinyButton, m.previousButton, m.nextButton])
+    m.focusIndex = firstAction
+    if previous <> invalid
+        for i = 0 to m.focusables.Count() - 1
+            if m.focusables[i].isSameNode(previous) then m.focusIndex = i
+        end for
+    end if
+    focusOn(m.top)
+    paintFocus()
+end sub
+
+sub paintFocus()
+    for i = 0 to m.focusables.Count() - 1
+        m.focusables[i].focused = i = m.focusIndex
+    end for
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or m.pokemon = invalid then return false
+    if key = "left" and m.focusIndex > 0
+        m.focusIndex -= 1
+        paintFocus()
+        return true
+    else if key = "right" and m.focusIndex < m.focusables.Count() - 1
+        m.focusIndex += 1
+        paintFocus()
+        return true
+    else if key = "OK"
+        activate(m.focusables[m.focusIndex])
+        return true
+    else if key = "rewind"
+        moveBy(-1)
+        return true
+    else if key = "fastforward"
+        moveBy(1)
+        return true
+    end if
+    return key = "left" or key = "right" or key = "up" or key = "down"
+end function
+
+sub activate(target as object)
+    if target.isSameNode(m.favoriteButton)
+        nowFavorite = Store.toggleFavorite(m.pokemon.id, m.pokemon.name)
+        refreshFavorite()
+        if nowFavorite then showToast(m.pokemon.title + " saved to favorites") else showToast(m.pokemon.title + " removed from favorites")
+    else if target.isSameNode(m.shinyButton)
+        toggleShiny()
+    else if target.isSameNode(m.previousButton)
+        moveBy(-1)
+    else if target.isSameNode(m.nextButton)
+        moveBy(1)
+    else if target.pokemonId <> m.id
+        load(target.pokemonId)
+    end if
+end sub
+
+sub moveBy(delta as integer)
+    id = m.id + delta
+    if id < 1 then id = Poke.maxId()
+    if id > Poke.maxId() then id = 1
+    load(id)
+end sub
+
+sub refreshFavorite()
+    if Store.isFavorite(m.id)
+        m.favoriteButton.text = "In favorites"
+        m.favoriteButton.accent = m.colors.pokeRed
+    else
+        m.favoriteButton.text = "Add to favorites"
+        m.favoriteButton.accent = m.colors.brighterscript
+    end if
+end sub
+
+sub toggleShiny()
+    m.shiny = not m.shiny
+    if m.shiny
+        m.art.uri = Poke.shinyArtworkUrl(m.id)
+        m.shinyButton.text = "Normal form"
+    else
+        m.art.uri = Poke.artworkUrl(m.id)
+        m.shinyButton.text = "Shiny form"
+    end if
+end sub

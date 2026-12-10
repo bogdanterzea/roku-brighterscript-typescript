@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Item component for the MarkupGrid / RowList screens. The list sets itemContent, width,
+     height and focusPercent; the card draws its own focus so the ring can scale with it. -->
+<component name="PokemonCard" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContent" />
+        <field id="width" type="float" onChange="layout" />
+        <field id="height" type="float" onChange="layout" />
+        <field id="focusPercent" type="float" onChange="onFocus" />
+        <field id="gridHasFocus" type="boolean" onChange="onFocus" />
+        <field id="rowHasFocus" type="boolean" onChange="onFocus" />
+        <field id="rowListHasFocus" type="boolean" onChange="onFocus" />
+    </interface>
+    <children>
+        <Group id="body">
+            <Rectangle id="background" color="0x1A1F3DFF" />
+            <Rectangle id="halo" color="0xFFFFFF0F" />
+            <Poster id="art" loadDisplayMode="scaleToFit" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png" />
+            <Label id="number" />
+            <Label id="name" />
+        </Group>
+    </children>
+</component>

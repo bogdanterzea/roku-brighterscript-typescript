@@ -35,8 +35,10 @@ sub serve()
 end sub
 
 sub accept(ticket as object)
-    m.counters.requests++
     request = ticket.getFields()
+    if request.accepted then return
+    ticket.accepted = true
+    m.counters.requests++
     key = request.shape + "|" + request.url
     cached = m.cache[key]
     if cached <> invalid

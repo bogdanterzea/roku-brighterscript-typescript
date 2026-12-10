@@ -1,0 +1,48 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.titleLabel.font = Theme.font(56, true)
+    m.titleLabel.color = m.colors.text
+    m.badgeBackground = m.top.findNode("badgeBackground")
+    m.badgeLabel = m.top.findNode("badgeLabel")
+    m.badgeLabel.font = Theme.font(20, true)
+    m.badgeLabel.color = "0xFFFFFFFF"
+    m.subtitleLabel = m.top.findNode("subtitleLabel")
+    m.subtitleLabel.font = Theme.font(24)
+    m.subtitleLabel.color = m.colors.textMuted
+    m.metricsChip = m.top.findNode("metricsChip")
+    m.metricsBackground = m.top.findNode("metricsBackground")
+    m.metricsLabel = m.top.findNode("metricsLabel")
+    m.metricsLabel.font = Theme.font(22)
+    m.metricsLabel.color = m.colors.textMuted
+    Ui.round(m.badgeBackground, 20)
+    onLang()
+end sub
+
+sub onTitle()
+    m.titleLabel.text = m.top.title
+end sub
+
+sub onLang()
+    m.badgeLabel.text = UCase(Theme.languageName(m.top.lang))
+    m.badgeBackground.color = Theme.languageColor(m.top.lang)
+    width = m.badgeLabel.boundingRect().width + 36
+    m.badgeBackground.width = width
+    m.subtitleLabel.translation = [98 + width + 18, 128]
+end sub
+
+sub onSubtitle()
+    m.subtitleLabel.text = m.top.subtitle
+end sub
+
+sub onMetrics()
+    text = m.top.metrics
+    m.metricsChip.visible = text <> ""
+    m.metricsLabel.text = text
+    width = m.metricsLabel.boundingRect().width + 48
+    m.metricsBackground.width = width
+    Ui.round(m.metricsBackground, 26)
+    m.metricsChip.translation = [1824 - width, 60]
+end sub

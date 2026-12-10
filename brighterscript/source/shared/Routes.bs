@@ -18,10 +18,10 @@ namespace Routes
                 tsTech: "FlexGrid rows, createResource-style loaders, Tween hero"
             },
             {
-                id: "detail", title: "Pokémon details", caption: "Stats, evolutions, cry, favorite",
+                id: "detail", title: "Pokémon details", caption: "Stats, evolutions, shiny form, favorite",
                 bs: "BsDetailScreen", ts: "TsDetailScreen", params: { id: 25 },
-                bsTech: "Animations, Audio node, parallel requests",
-                tsTech: "Promise.all, Tween, Audio component"
+                bsTech: "Parallel tickets, interpolator stat bars, virtual focus chain",
+                tsTech: "Promises, Tween stat bars, FocusBoundary regions"
             },
             {
                 id: "search", title: "Search", caption: "On-screen keyboard, live results",

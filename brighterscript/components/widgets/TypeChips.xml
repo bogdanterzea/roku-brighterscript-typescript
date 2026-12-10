@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="TypeChips" extends="Group">
+    <interface>
+        <field id="types" type="array" onChange="build" />
+        <field id="chipHeight" type="float" value="44" />
+        <field id="fontSize" type="integer" value="22" />
+    </interface>
+</component>

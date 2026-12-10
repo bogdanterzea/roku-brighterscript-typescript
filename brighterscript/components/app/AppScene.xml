@@ -6,8 +6,7 @@
         <field id="exitRequested" type="boolean" alwaysNotify="true" />
     </interface>
     <children>
-        <Rectangle id="backdrop" width="1920" height="1080" color="0x0E1124FF" />
-        <Poster id="glow" uri="pkg:/images/backdrop-glow.png" width="1920" height="1080" opacity="0.9" />
+        <Poster id="backdrop" uri="pkg:/images/backdrop.jpg" width="1920" height="1080" />
         <Group id="screens" />
         <Toast id="toast" />
     </children>

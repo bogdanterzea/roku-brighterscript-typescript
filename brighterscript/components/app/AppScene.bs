@@ -134,6 +134,13 @@ end sub
 
 sub openDeepLink(args as dynamic)
     if args = invalid then return
+    ' Development shortcut: screen=<component> opens any screen directly, e.g. screen=TsSearchScreen.
+    screenName = AsText(args.screen)
+    if screenName <> ""
+        popToHome()
+        push(screenName, args)
+        return
+    end if
     contentId = AsText(args.contentId)
     if contentId = "" then return
     id = contentId.ToInt()

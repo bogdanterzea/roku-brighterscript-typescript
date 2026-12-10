@@ -5,10 +5,10 @@ import "pkg:/source/shared/Poke.bs"
 ' TypeScript screen shows up on a BrighterScript one and the other way round.
 namespace Store
 
-    const SECTION = "pokelab"
+    const SECTION_NAME = "pokelab"
 
     function section() as object
-        return CreateObject("roRegistrySection", Store.SECTION)
+        return CreateObject("roRegistrySection", Store.SECTION_NAME)
     end function
 
     function readJson(key as string, fallback as dynamic) as dynamic

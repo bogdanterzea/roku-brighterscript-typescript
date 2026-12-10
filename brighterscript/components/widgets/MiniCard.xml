@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A small Pokémon tile driven by its owner's virtual focus (evolution rows, search results). -->
+<component name="MiniCard" extends="Group">
+    <interface>
+        <field id="pokemonId" type="integer" onChange="onPokemon" />
+        <field id="title" type="string" onChange="onText" />
+        <field id="detail" type="string" onChange="onText" />
+        <field id="focused" type="boolean" onChange="paint" />
+        <field id="current" type="boolean" onChange="paint" />
+        <field id="cardSize" type="float" value="150" onChange="layout" />
+    </interface>
+    <children>
+        <Group id="body">
+            <Rectangle id="background" color="0x1A1F3DFF" />
+            <Poster id="art" loadDisplayMode="scaleToFit" loadingBitmapUri="pkg:/images/placeholder.png" failedBitmapUri="pkg:/images/placeholder.png" />
+        </Group>
+        <Label id="titleLabel" horizAlign="center" />
+        <Label id="detailLabel" horizAlign="center" />
+    </children>
+</component>

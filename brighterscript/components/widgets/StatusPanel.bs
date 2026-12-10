@@ -1,0 +1,54 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.content = m.top.findNode("content")
+    m.spinnerPivot = m.top.findNode("spinnerPivot")
+    m.emptyArt = m.top.findNode("emptyArt")
+    m.messageLabel = m.top.findNode("messageLabel")
+    m.messageLabel.font = Theme.font(34, true)
+    m.messageLabel.color = m.colors.text
+    m.detailLabel = m.top.findNode("detailLabel")
+    m.detailLabel.font = Theme.font(26)
+    m.detailLabel.color = m.colors.textMuted
+    m.retryButton = m.top.findNode("retryButton")
+    m.retryButton.text = "Try again"
+    m.retryButton.accent = m.colors.pokeRed
+    m.spin = m.top.findNode("spin")
+    m.top.observeField("focusedChild", "onFocusChanged")
+    onState()
+end sub
+
+sub onState()
+    state = m.top.state
+    m.top.visible = state <> "hidden"
+    loading = state = "loading"
+    m.spinnerPivot.visible = loading
+    m.emptyArt.visible = state = "empty"
+    m.retryButton.visible = state = "error"
+    if loading then m.spin.control = "start" else m.spin.control = "stop"
+
+    width = m.top.areaWidth
+    textWidth = 900
+    if textWidth > width - 80 then textWidth = width - 80
+    m.content.translation = [width / 2, 0]
+    m.messageLabel.width = textWidth
+    m.messageLabel.translation = [-textWidth / 2, 96]
+    m.messageLabel.text = m.top.message
+    m.detailLabel.width = textWidth
+    m.detailLabel.translation = [-textWidth / 2, 150]
+    m.detailLabel.text = m.top.detail
+    m.retryButton.translation = [-130, 250]
+end sub
+
+sub onFocusChanged()
+    m.retryButton.focused = m.top.hasFocus()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "OK" and m.top.state = "error"
+        m.top.retry = true
+        return true
+    end if
+    return false
+end function

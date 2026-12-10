@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsDetailScreen" extends="LabScreen">
+    <children>
+        <Poster id="watermark" uri="pkg:/images/pokeball.png" translation="[1480, 620]" width="520" height="520" opacity="0.05" />
+        <ScreenHeader id="header" lang="bs" subtitle="Parallel requests, animated stats, shiny swap" />
+        <Group id="page" opacity="0">
+            <Rectangle id="halo" translation="[150, 200]" width="560" height="560" color="0xFFFFFF14" />
+            <Poster id="art" translation="[170, 220]" width="520" height="520" loadWidth="520" loadHeight="520" loadDisplayMode="scaleToFit" failedBitmapUri="pkg:/images/placeholder.png" />
+            <Group id="info" translation="[820, 0]">
+                <Label id="number" translation="[0, 196]" />
+                <Label id="name" translation="[0, 226]" />
+                <Label id="genus" translation="[0, 322]" />
+                <TypeChips id="types" translation="[0, 374]" />
+                <Label id="flavor" translation="[0, 440]" width="1000" wrap="true" maxLines="2" />
+                <Group id="facts" translation="[0, 540]" />
+                <Group id="stats" translation="[0, 640]" />
+            </Group>
+            <Group id="evolutions" translation="[96, 790]">
+                <Label id="evolutionTitle" text="EVOLUTION" />
+                <Group id="evolutionRow" translation="[24, 46]" />
+            </Group>
+            <Group id="actions" translation="[820, 960]" />
+        </Group>
+        <StatusPanel id="status" translation="[0, 420]" />
+        <Animation id="reveal" duration="0.35" easeFunction="outCubic">
+            <FloatFieldInterpolator key="[0, 1]" keyValue="[0, 1]" fieldToInterp="page.opacity" />
+            <Vector2DFieldInterpolator key="[0, 1]" keyValue="[[170, 260], [170, 220]]" fieldToInterp="art.translation" />
+        </Animation>
+        <Animation id="statsAnim" duration="0.8" easeFunction="outCubic" />
+    </children>
+</component>
