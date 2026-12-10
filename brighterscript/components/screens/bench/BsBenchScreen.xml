@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsBenchScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" title="Benchmarks" lang="bs" subtitle="roTimespan on the render thread  ·  the screen cannot repaint while a CPU benchmark runs" />
+        <Group id="buttons" translation="[96, 214]" />
+        <Group id="table" translation="[520, 214]">
+            <Rectangle id="rowHighlight" translation="[-16, 0]" width="1316" height="80" color="0xFFFFFF0D" visible="false" />
+        </Group>
+        <Label id="footer" translation="[520, 878]" width="1300" wrap="true" lineSpacing="6" />
+        <Group id="sandbox" visible="false" />
+        <Rectangle id="fieldTarget" visible="false" width="1" height="1" />
+        <Timer id="frameTimer" duration="0.05" />
+    </children>
+</component>

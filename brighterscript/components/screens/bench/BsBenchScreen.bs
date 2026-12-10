@@ -1,0 +1,392 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Store.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const NODE_COUNT = 500
+const JSON_OBJECTS = 2000
+const JSON_ROUNDS = 5
+const SORT_NUMBERS = 10000
+const SORT_STRINGS = 5000
+const FIB_INPUT = 24
+const STRING_APPENDS = 20000
+const FIELD_WRITES = 2000
+const NETWORK_REQUESTS = 10
+const ROW_HEIGHT = 80
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    m.table = m.top.findNode("table")
+    m.rowHighlight = m.top.findNode("rowHighlight")
+    m.sandbox = m.top.findNode("sandbox")
+    m.fieldTarget = m.top.findNode("fieldTarget")
+    m.frameTimer = m.top.findNode("frameTimer")
+    m.frameTimer.observeField("fire", "onFrame")
+    Ui.round(m.rowHighlight, 16)
+
+    m.benchmarks = [
+        { key: "nodes", title: "500 nodes", workload: "500 created + removed", caption: "createChild into a Group, then removeChildrenIndex" },
+        { key: "json", title: "JSON round trip", workload: "2,000 objects × 5 rounds", caption: "FormatJson and ParseJson" },
+        { key: "sort", title: "Sort", workload: "10k numbers + 5k strings", caption: "ifArray.Sort() in place" },
+        { key: "fib", title: "fib(24)", workload: "150,049 calls", caption: "Plain recursion, no memo" },
+        { key: "strings", title: "String building", workload: "20,000 appends", caption: "text = text + part" },
+        { key: "fields", title: "Field writes", workload: "2,000 writes", caption: "Rectangle.width, set on the render thread itself" },
+        { key: "network", title: "Network", workload: "10 requests at once", caption: "Api.request tickets; the worker runs 6 in parallel" }
+    ]
+    saved = Store.readJson("bench:bs", {})
+    m.results = resultsOf(saved)
+    m.total = AsWhole(saved?.total)
+    m.otherResults = resultsOf(Store.readJson("bench:ts", {}))
+
+    footer = m.top.findNode("footer")
+    footer.font = Theme.font(24)
+    footer.color = m.colors.textMuted
+    footer.text = "BrighterScript runs these on the render thread itself: node and field changes apply at once, and nothing repaints until a benchmark ends. Results are saved as bench:bs, and the TypeScript column is what TsBenchScreen last saved as bench:ts."
+
+    buildButtons()
+    buildTable()
+    m.focusIndex = 0
+    m.running = false
+    m.queue = []
+    paintFocus()
+    showMetrics()
+end sub
+
+function resultsOf(saved as dynamic) as object
+    results = saved?.results
+    if GetInterface(results, "ifAssociativeArray") = invalid then return {}
+    return results
+end function
+
+sub buildButtons()
+    group = m.top.findNode("buttons")
+    m.buttons = [addButton(group, "Run all", 8)]
+    for i = 0 to m.benchmarks.Count() - 1
+        m.buttons.Push(addButton(group, m.benchmarks[i].title, ROW_HEIGHT * (i + 1) + 8))
+    end for
+end sub
+
+function addButton(parent as object, text as string, y as integer) as object
+    button = parent.createChild("LabButton")
+    button.translation = [0, y]
+    button.buttonWidth = 400
+    button.accent = m.colors.brighterscript
+    button.text = text
+    return button
+end function
+
+sub buildTable()
+    addHeading("BENCHMARK", 0, 600, "left")
+    addHeading("WORKLOAD", 620, 280, "left")
+    addHeading("BRIGHTERSCRIPT", 920, 180, "right")
+    addHeading("TYPESCRIPT", 1120, 180, "right")
+    m.rows = {}
+    for i = 0 to m.benchmarks.Count() - 1
+        benchmark = m.benchmarks[i]
+        y = ROW_HEIGHT * (i + 1)
+        addRule(y)
+        place(Ui.label(benchmark.title, 28, m.colors.text, true), 0, y + 6, 600, "left")
+        place(Ui.label(benchmark.caption, 22, m.colors.textFaint), 0, y + 44, 600, "left")
+        place(Ui.label(benchmark.workload, 24, m.colors.textMuted), 620, y + 25, 280, "left")
+        row = {
+            mine: place(Ui.label("", 28, m.colors.text, true), 920, y + 6, 180, "right"),
+            mineDetail: place(Ui.label("", 20, m.colors.textFaint), 920, y + 46, 180, "right"),
+            other: place(Ui.label("", 28, m.colors.textMuted, true), 1120, y + 6, 180, "right"),
+            otherDetail: place(Ui.label("", 20, m.colors.textFaint), 1120, y + 46, 180, "right")
+        }
+        m.rows[benchmark.key] = row
+        showResult(row.mine, row.mineDetail, m.results[benchmark.key], m.colors.text)
+        showResult(row.other, row.otherDetail, m.otherResults[benchmark.key], m.colors.textMuted)
+    end for
+    addRule(ROW_HEIGHT * (m.benchmarks.Count() + 1))
+end sub
+
+sub addHeading(text as string, x as integer, width as integer, align as string)
+    place(Ui.label(text, 22, m.colors.pokeYellow, true), x, 26, width, align)
+end sub
+
+sub addRule(y as integer)
+    rule = m.table.createChild("Rectangle")
+    rule.translation = [0, y]
+    rule.width = 1300
+    rule.height = 1
+    rule.color = m.colors.stroke
+end sub
+
+function place(label as object, x as integer, y as integer, width as integer, align as string) as object
+    label.translation = [x, y]
+    label.width = width
+    label.horizAlign = align
+    m.table.appendChild(label)
+    return label
+end function
+
+sub showResult(timeLabel as object, detailLabel as object, result as dynamic, color as string)
+    timeLabel.color = color
+    if GetInterface(result, "ifAssociativeArray") = invalid
+        timeLabel.text = "—"
+        detailLabel.text = ""
+        return
+    end if
+    timeLabel.text = `${AsWhole(result.ms)} ms`
+    detailLabel.text = AsText(result.detail)
+end sub
+
+sub showMetrics()
+    if m.total > 0
+        m.header.metrics = `last Run all ${Ui.formatMs(m.total)}`
+    else
+        m.header.metrics = "Run all has not run yet"
+    end if
+end sub
+
+sub paintFocus()
+    for i = 0 to m.buttons.Count() - 1
+        m.buttons[i].focused = i = m.focusIndex
+    end for
+    m.rowHighlight.visible = m.focusIndex > 0
+    m.rowHighlight.translation = [-16, ROW_HEIGHT * m.focusIndex]
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "up" and m.focusIndex > 0
+        m.focusIndex -= 1
+        paintFocus()
+        return true
+    else if key = "down" and m.focusIndex < m.buttons.Count() - 1
+        m.focusIndex += 1
+        paintFocus()
+        return true
+    else if key = "OK"
+        activate()
+        return true
+    end if
+    return key = "up" or key = "down" or key = "left" or key = "right"
+end function
+
+sub activate()
+    if m.running
+        showToast("A benchmark is still running")
+        return
+    end if
+    keys = []
+    if m.focusIndex = 0
+        for each benchmark in m.benchmarks
+            keys.Push(benchmark.key)
+        end for
+    else
+        keys.Push(m.benchmarks[m.focusIndex - 1].key)
+    end if
+    m.running = true
+    m.runAll = keys.Count() > 1
+    m.runClock = CreateObject("roTimespan")
+    m.queue = keys
+    for each key in keys
+        m.rows[key].mine.text = "Queued"
+        m.rows[key].mine.color = m.colors.textFaint
+        m.rows[key].mineDetail.text = ""
+    end for
+    nextBenchmark()
+end sub
+
+sub nextBenchmark()
+    if m.queue.Count() = 0
+        finishRun()
+        return
+    end if
+    m.currentKey = m.queue.Shift()
+    m.rows[m.currentKey].mine.text = "Running…"
+    m.rows[m.currentKey].mine.color = m.colors.pokeYellow
+    ' CPU work blocks the render thread, so return once and let it paint "Running…" first.
+    m.frameTimer.control = "start"
+end sub
+
+sub onFrame()
+    key = m.currentKey
+    if key = "network"
+        startNetwork()
+        return
+    end if
+    detail = ""
+    if key = "nodes"
+        ms = benchNodes()
+    else if key = "json"
+        outcome = benchJson()
+        ms = outcome.ms
+        detail = outcome.detail
+    else if key = "sort"
+        ms = benchSort()
+    else if key = "fib"
+        outcome = benchFib()
+        ms = outcome.ms
+        detail = outcome.detail
+    else if key = "strings"
+        outcome = benchStrings()
+        ms = outcome.ms
+        detail = outcome.detail
+    else
+        ms = benchFields()
+    end if
+    record(key, ms, detail)
+    nextBenchmark()
+end sub
+
+sub record(key as string, ms as integer, detail as string)
+    m.results[key] = { ms: ms, detail: detail }
+    row = m.rows[key]
+    showResult(row.mine, row.mineDetail, m.results[key], m.colors.text)
+    save()
+end sub
+
+sub finishRun()
+    m.running = false
+    if m.runAll then m.total = m.runClock.TotalMilliseconds()
+    save()
+    showMetrics()
+end sub
+
+' Keys stay lowercase: BrightScript lowercases associative-array literal keys in FormatJson,
+' and the TypeScript screen reads the same JSON.
+sub save()
+    Store.writeJson("bench:bs", { results: m.results, total: m.total })
+end sub
+
+' ---- the workloads (src/screens/bench/bench-screen.tsx runs the same ones) ----
+
+function benchNodes() as integer
+    clock = CreateObject("roTimespan")
+    for i = 0 to NODE_COUNT - 1
+        rect = m.sandbox.createChild("Rectangle")
+        rect.width = 40
+        rect.height = 40
+        rect.color = "0x3BBEBEFF"
+        rect.translation = [(i mod 25) * 44, (i \ 25) * 44]
+    end for
+    m.sandbox.removeChildrenIndex(m.sandbox.getChildCount(), 0)
+    return clock.TotalMilliseconds()
+end function
+
+function benchJson() as object
+    clock = CreateObject("roTimespan")
+    pokemon = []
+    for i = 0 to JSON_OBJECTS - 1
+        pokemon.Push({
+            id: i,
+            name: "pokemon-" + i.ToStr(),
+            types: ["grass", "poison"],
+            height: i mod 20,
+            weight: i * 3,
+            legendary: i mod 50 = 0,
+            stats: [
+                { name: "hp", value: i mod 255 },
+                { name: "attack", value: (i * 7) mod 255 },
+                { name: "defense", value: (i * 11) mod 255 },
+                { name: "special-attack", value: (i * 13) mod 255 },
+                { name: "special-defense", value: (i * 17) mod 255 },
+                { name: "speed", value: (i * 19) mod 255 }
+            ]
+        })
+    end for
+    chars = 0
+    for round = 1 to JSON_ROUNDS
+        text = FormatJson(pokemon)
+        parsed = ParseJson(text)
+        if parsed <> invalid then chars = Len(text)
+    end for
+    return { ms: clock.TotalMilliseconds(), detail: `${chars} chars` }
+end function
+
+function benchSort() as integer
+    numbers = []
+    for i = 1 to SORT_NUMBERS
+        numbers.Push(Rnd(0))
+    end for
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    words = []
+    for i = 1 to SORT_STRINGS
+        word = ""
+        for j = 1 to 8
+            word += Mid(letters, Rnd(26), 1)
+        end for
+        words.Push(word)
+    end for
+    clock = CreateObject("roTimespan")
+    numbers.Sort()
+    words.Sort()
+    return clock.TotalMilliseconds()
+end function
+
+function fibonacci(n as integer) as integer
+    if n < 2 then return n
+    return fibonacci(n - 1) + fibonacci(n - 2)
+end function
+
+function benchFib() as object
+    clock = CreateObject("roTimespan")
+    result = fibonacci(FIB_INPUT)
+    return { ms: clock.TotalMilliseconds(), detail: `= ${result}` }
+end function
+
+function benchStrings() as object
+    parts = ["pika", "chu", "bulba", "saur", "char", "mander", "squir", "tle", "eevee", "snorlax"]
+    clock = CreateObject("roTimespan")
+    text = ""
+    for i = 0 to STRING_APPENDS - 1
+        text = text + parts[i mod 10]
+    end for
+    return { ms: clock.TotalMilliseconds(), detail: `${Len(text)} chars` }
+end function
+
+function benchFields() as integer
+    clock = CreateObject("roTimespan")
+    for i = 1 to FIELD_WRITES
+        m.fieldTarget.width = i
+    end for
+    return clock.TotalMilliseconds()
+end function
+
+sub startNetwork()
+    m.networkClock = CreateObject("roTimespan")
+    m.networkPending = NETWORK_REQUESTS
+    m.networkCached = 0
+    m.networkFailed = 0
+    for each id in freshIds(NETWORK_REQUESTS)
+        Api.request(Poke.pokemonUrl(id), "pokemon", "onBenchResponse")
+    end for
+end sub
+
+' Ids nobody has requested since the app started, so neither the worker's cache nor a
+' request already in flight can answer for the network.
+function freshIds(count as integer) as object
+    if not m.global.hasField("benchRequestedIds") then m.global.addFields({ benchRequestedIds: {} })
+    requested = m.global.benchRequestedIds
+    if requested.Count() > 600 then requested = {}
+    ids = []
+    while ids.Count() < count
+        id = 299 + Rnd(726)
+        if not requested.DoesExist(id.ToStr())
+            requested[id.ToStr()] = true
+            ids.Push(id)
+        end if
+    end while
+    m.global.benchRequestedIds = requested
+    return ids
+end function
+
+sub onBenchResponse(event as object)
+    response = event.getData()
+    if response.fromCache = true then m.networkCached += 1
+    if response.ok <> true then m.networkFailed += 1
+    m.networkPending -= 1
+    if m.networkPending > 0 then return
+    detail = ""
+    if m.networkFailed > 0
+        detail = `${m.networkFailed} failed`
+    else if m.networkCached > 0
+        detail = `${m.networkCached} from cache`
+    end if
+    record("network", m.networkClock.TotalMilliseconds(), detail)
+    nextBenchmark()
+end sub
