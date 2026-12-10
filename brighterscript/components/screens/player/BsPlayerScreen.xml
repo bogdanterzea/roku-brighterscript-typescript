@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsPlayerScreen" extends="LabScreen">
+    <children>
+        <Video id="video" width="1920" height="1080" enableUI="false" seekMode="accurate" notificationInterval="0.5" />
+        <Group id="overlay">
+            <Rectangle id="topShade" width="1920" height="300" color="0x080A1899" />
+            <ScreenHeader id="header" lang="bs" subtitle="Video node with enableUI off  ·  overlay drawn in XML  ·  resume from roRegistrySection" />
+            <Group id="controls" visible="false">
+                <Rectangle id="bottomShade" translation="[0, 680]" width="1920" height="400" color="0x080A18B3" />
+                <Rectangle id="stateDot" translation="[96, 828]" width="16" height="16" />
+                <Label id="stateLabel" translation="[126, 816]" height="40" vertAlign="center" />
+                <Rectangle id="track" translation="[96, 880]" width="1728" height="10" color="0xFFFFFF33" />
+                <Rectangle id="fill" translation="[96, 880]" width="0" height="10" />
+                <Rectangle id="knob" translation="[82, 871]" width="28" height="28" color="0xFFFFFFFF" />
+                <Label id="elapsedLabel" translation="[96, 910]" />
+                <Label id="durationLabel" translation="[1524, 910]" width="300" horizAlign="right" />
+                <Group id="hints" translation="[96, 984]" />
+            </Group>
+        </Group>
+        <StatusPanel id="status" translation="[0, 420]" />
+        <Group id="resumePrompt" translation="[580, 380]" visible="false">
+            <Rectangle id="promptBackground" width="760" height="320" />
+            <Label id="promptSection" translation="[48, 44]" text="RESUME" />
+            <Label id="promptTitle" translation="[48, 78]" text="Pick up where you left off?" />
+            <Label id="promptCaption" translation="[48, 130]" text="Saved on this Roku and shared by both versions" />
+            <LabButton id="resumeButton" translation="[48, 208]" buttonWidth="340" />
+            <LabButton id="restartButton" translation="[412, 208]" buttonWidth="260" />
+        </Group>
+        <Timer id="hideTimer" duration="4" />
+        <Timer id="saveTimer" duration="10" repeat="true" />
+        <Animation id="overlayFade" duration="0.25" easeFunction="outQuad">
+            <FloatFieldInterpolator id="overlayTween" key="[0, 1]" keyValue="[1, 0]" fieldToInterp="overlay.opacity" />
+        </Animation>
+    </children>
+</component>
