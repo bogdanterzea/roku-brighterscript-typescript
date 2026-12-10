@@ -58,6 +58,10 @@ export async function toggleFavorite(id: number, name: string): Promise<boolean>
     return added;
 }
 
+export async function clearFavorites(): Promise<void> {
+    await writeJson("favorites", []);
+}
+
 export async function readSettings(): Promise<Settings> {
     const saved = await readJson("settings");
     return { ...defaultSettings, ...(saved !== null && typeof saved === "object" ? (saved as Partial<Settings>) : {}) };
