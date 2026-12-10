@@ -40,13 +40,16 @@ function deviceRows(memory: AppMemoryMonitor | undefined): Row[] {
     ];
 }
 
-// getTSHeapInfo() is a plain object whose keys follow Hermes' own heap statistics.
+// getTSHeapInfo() follows Hermes' own heap statistics, and its byte counts are BigInts.
+const asNumber = (value: unknown): number | undefined =>
+    typeof value === "number" ? value : typeof value === "bigint" ? Number(value) : undefined;
+
 function heapSummary(memory: AppMemoryMonitor | undefined): string {
     const info = memory?.getTSHeapInfo() as Record<string, unknown> | undefined;
     if (info === undefined) return "unavailable";
     const find = (pattern: RegExp) => info[Object.keys(info).find(key => pattern.test(key)) ?? ""];
-    const used = find(/^hermes_allocatedBytes$/) ?? find(/allocatedBytes$/i);
-    const total = find(/^hermes_heapSize$/) ?? find(/heapSize$/i);
+    const used = asNumber(find(/^hermes_allocatedBytes$/) ?? find(/allocatedBytes$/i));
+    const total = asNumber(find(/^hermes_heapSize$/) ?? find(/heapSize$/i));
     if (typeof used === "number" && typeof total === "number") {
         return `${(used / 1048576).toFixed(1)} MB used of ${(total / 1048576).toFixed(1)} MB`;
     }
@@ -126,7 +129,10 @@ function AboutContent(props: { inputs: Inputs }) {
 
     onMount(() => {
         void getAppMemoryMonitor().then(monitor => {
-            if (__DEV__) console.log(`[about] TS heap info: ${JSON.stringify(monitor.getTSHeapInfo())}`);
+            if (__DEV__)
+                console.log(
+                    `[about] TS heap info: ${JSON.stringify(monitor.getTSHeapInfo(), (_key, value: unknown) => asNumber(value) ?? value)}`
+                );
             if (alive()) setMemory(monitor);
         });
         void runCheck();
