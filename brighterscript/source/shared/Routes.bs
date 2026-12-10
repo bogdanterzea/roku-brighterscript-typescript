@@ -45,7 +45,7 @@ namespace Routes
                 id: "lists", title: "Lists & settings", caption: "LabelList, CheckList, RadioButtonList",
                 bs: "BsListsScreen", ts: "TsListsScreen",
                 bsTech: "LabelList, CheckList, RadioButtonList, registry",
-                tsTech: "FocusBoundary lists, the same native lists from TypeScript"
+                tsTech: "The same native lists, focused through gainFocus"
             },
             {
                 id: "player", title: "Video player", caption: "Custom controls, resume, trick play",

@@ -28,13 +28,19 @@ namespace Ui
 
     function formatMs(ms as integer) as string
         if ms < 1000 then return `${ms} ms`
-        return `${Int(ms / 100) / 10.0} s`
+        return Ui.oneDecimal(ms / 1000.0) + " s"
+    end function
+
+    ' Float.ToStr drops a trailing ".0", so 2.0 would print as "2" where TypeScript's toFixed(1) prints "2.0".
+    function oneDecimal(value as float) as string
+        tenths = Int(value * 10 + 0.5)
+        return `${Int(tenths / 10)}.${tenths mod 10}`
     end function
 
     ' A registry read or a filter pass takes well under a millisecond, which formatMs would
     ' print as "0 ms". formatPreciseMs in src/lib/theme.ts is the TypeScript twin.
     function formatMicroseconds(microseconds as dynamic) as string
-        if microseconds < 10000 then return `${Int(microseconds / 100) / 10.0} ms`
+        if microseconds < 10000 then return Ui.oneDecimal(microseconds / 1000.0) + " ms"
         return Ui.formatMs(Int(microseconds / 1000))
     end function
 

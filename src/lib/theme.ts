@@ -66,5 +66,5 @@ export function formatMs(ms: number): string {
 // A registry read or a filter pass takes well under a millisecond, which formatMs would print as
 // "0 ms". Ui.formatMicroseconds is the BrighterScript twin and truncates the same way.
 export function formatPreciseMs(ms: number): string {
-    return ms < 10 ? `${Math.floor(ms * 10) / 10} ms` : formatMs(Math.floor(ms));
+    return ms < 10 ? `${ms.toFixed(1)} ms` : formatMs(Math.floor(ms));
 }
