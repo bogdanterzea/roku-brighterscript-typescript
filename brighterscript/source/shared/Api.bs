@@ -10,7 +10,17 @@ namespace Api
         ticket.shape = shape
         if context <> invalid then ticket.addFields({ context: context })
         ticket.observeFieldScoped("response", callback)
-        m.global.api.request = ticket
+        worker = m.global.api
+        if worker.ready
+            worker.request = ticket
+        else
+            ' The worker's thread has not started listening yet (a deep link right at launch).
+            ' A nodearray field reads back as a fixed-size array, so build a new one.
+            backlog = []
+            if worker.backlog <> invalid then backlog.Append(worker.backlog)
+            backlog.Push(ticket)
+            worker.backlog = backlog
+        end if
         return ticket
     end function
 

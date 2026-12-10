@@ -10,5 +10,6 @@
         <Group id="screens" />
         <Toast id="toast" />
         <Timer id="focusGuard" duration="0.25" />
+        <Timer id="bridgeTimeout" duration="1.5" />
     </children>
 </component>

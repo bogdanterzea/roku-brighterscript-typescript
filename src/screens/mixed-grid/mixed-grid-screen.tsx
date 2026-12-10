@@ -24,7 +24,7 @@ const gridId: object = {};
 function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
     const host = useHost(props.outputs);
     const alive = useAlive();
-    const sinceOpen = clock();
+    let sinceOpen = clock();
     const { isFocused } = useFocusable({ focusId: gridId });
     const [items, setItems] = createSignal<PokemonSummary[]>([]);
     const [status, setStatus] = createSignal<StatusState>("loading");
@@ -114,6 +114,7 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
                 detail={status() === "error" ? errorText() : ""}
                 translation={[0, 420]}
                 onRetry={() => {
+                    sinceOpen = clock();
                     setStatus("loading");
                     void loadNextPage();
                 }}

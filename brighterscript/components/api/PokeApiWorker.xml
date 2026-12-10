@@ -2,6 +2,11 @@
 <component name="PokeApiWorker" extends="Task">
     <interface>
         <field id="request" type="node" />
+        <!-- Tickets sent before the task thread was listening; see Api.request. -->
+        <field id="backlog" type="nodearray" />
+        <field id="ready" type="boolean" />
         <field id="stats" type="assocarray" />
+        <!-- Testing aid: the next N network requests fail (launch parameter failRequests=N). -->
+        <field id="failRequests" type="integer" />
     </interface>
 </component>

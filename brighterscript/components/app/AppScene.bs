@@ -10,6 +10,8 @@ sub init()
     m.toast = m.top.findNode("toast")
     m.focusGuard = m.top.findNode("focusGuard")
     m.focusGuard.observeField("fire", "onFocusGuard")
+    m.bridgeTimeout = m.top.findNode("bridgeTimeout")
+    m.bridgeTimeout.observeField("fire", "openPendingDeepLink")
     m.stack = []
 
     worker = CreateObject("roSGNode", "PokeApiWorker")
@@ -139,7 +141,40 @@ end sub
 ' Sideload test: curl -d '' "http://<roku>:8060/launch/dev?contentId=25&mediaType=special&lang=ts"
 sub onLaunchArgs()
     m.global.launchArgs = m.top.launchArgs
-    openDeepLink(m.top.launchArgs)
+    if not applyTestingParams(m.top.launchArgs) then openDeepLink(m.top.launchArgs)
+end sub
+
+' Testing aid: failRequests=N makes the next N network requests fail in both API clients, so
+' error states and "Try again" can be exercised on a device, e.g. screen=TsGridScreen&failRequests=1.
+' Returns true when the deep link has to wait for the TypeScript runtime to confirm the value.
+function applyTestingParams(args as dynamic) as boolean
+    failures = AsText(args?.failRequests).ToInt()
+    if failures <= 0 then return false
+    m.global.api.failRequests = failures
+    ' TypeScript code shares no memory with BrighterScript, so the value reaches the TypeScript
+    ' client through this anchor node. It is created here rather than in init(): at init the
+    ' TypeScript bundle may not have registered its components yet.
+    if m.runtimeBridge = invalid then m.runtimeBridge = m.top.createChild("TsRuntimeBridge")
+    m.pendingDeepLink = args
+    m.pendingFailures = failures
+    m.runtimeBridge.observeFieldScoped("applied", "onRuntimeBridgeApplied")
+    m.runtimeBridge.failRequests = failures
+    ' Open the deep link anyway if the TypeScript runtime never answers.
+    m.bridgeTimeout.control = "start"
+    return true
+end function
+
+sub onRuntimeBridgeApplied(event as object)
+    if event.getData() = m.pendingFailures then openPendingDeepLink()
+end sub
+
+sub openPendingDeepLink()
+    if m.pendingDeepLink = invalid then return
+    m.runtimeBridge.unobserveFieldScoped("applied")
+    m.bridgeTimeout.control = "stop"
+    args = m.pendingDeepLink
+    m.pendingDeepLink = invalid
+    openDeepLink(args)
 end sub
 
 sub onInputArgs()

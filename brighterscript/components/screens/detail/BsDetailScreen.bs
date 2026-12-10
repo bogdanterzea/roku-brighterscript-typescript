@@ -156,7 +156,7 @@ end sub
 ' Called once per finished request; the last one reports how long the whole screen took.
 sub settle()
     m.pending -= 1
-    if m.pending = 0
+    if m.pending = 0 and m.pokemon <> invalid
         m.header.metrics = `${m.requestCount} requests in parallel  ·  ready in ${Ui.formatMs(m.clock.TotalMilliseconds())}`
     end if
 end sub

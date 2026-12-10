@@ -3,6 +3,7 @@ build/
 dist-dev/
 dist-build/
 coverage/
+test-results/
 out/
 
 # rk writes these next to every imported XML component
@@ -13,7 +14,6 @@ out/
 roku-dev-config.json
 .env
 .env.*
-!.env.example
 
 .DS_Store
 

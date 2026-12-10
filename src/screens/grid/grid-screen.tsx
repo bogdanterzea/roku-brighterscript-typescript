@@ -35,7 +35,7 @@ function GridContent(props: { outputs: Outputs }) {
     const host = useHost(props.outputs);
     const alive = useAlive();
     const focus = useFocusActions();
-    const sinceOpen = clock();
+    let sinceOpen = clock();
     // Every row exists from the start: undefined is a row whose page has not arrived yet, so the
     // grid can be scrolled to any depth and that page is fetched on the way.
     const [rows, setRows] = createSignal<(PokemonSummary[] | undefined)[]>(Array.from({ length: TOTAL_ROWS }));
@@ -93,6 +93,7 @@ function GridContent(props: { outputs: Outputs }) {
     };
 
     const retry = () => {
+        sinceOpen = clock();
         setStatus("loading");
         focus.setFocus(gridId);
         void loadPage(0);
@@ -108,7 +109,7 @@ function GridContent(props: { outputs: Outputs }) {
                 metrics={metrics()}
             />
             {/* The parent clips, not the grid, so a focused card can grow past its cell. */}
-            <group translation={[93, 198]} clippingRect={[0, 0, 1734, 882]}>
+            <group translation={[93, 198]} clippingRect={[0, 0, 1734, 882]} visible={status() === "hidden"}>
                 <Grid
                     focusId={gridId}
                     translation={[16, 16]}

@@ -235,6 +235,13 @@ const TIMEOUT_MS = 15000;
 const cache = new Map<string, unknown>();
 const inFlight = new Map<string, Promise<Loaded<unknown>>>();
 
+// Testing aid set through TsRuntimeBridge: the next N network requests fail.
+let simulatedFailures = 0;
+
+export function simulateFailures(count: number): void {
+    simulatedFailures = Math.max(0, Math.floor(count));
+}
+
 // The same counters the BrighterScript worker publishes on its `stats` field.
 export const apiStats = { requests: 0, network: 0, cacheHits: 0, joined: 0, failures: 0, chars: 0 };
 
@@ -273,6 +280,11 @@ async function load<T>(kind: string, url: string, shape: (json: unknown) => T): 
         return joined;
     }
     apiStats.network++;
+    if (simulatedFailures > 0) {
+        simulatedFailures--;
+        apiStats.failures++;
+        throw new Error("Simulated network failure (failRequests)");
+    }
     const pending = fetchAndShape(url, shape);
     inFlight.set(key, pending);
     try {

@@ -1,6 +1,7 @@
 import { enableExceptionTagging, main, registerAnchorNode } from "@roku-sdk/rsg-ts";
 
 import { warmUpConnection } from "./lib/poke";
+import TsRuntimeBridge from "./runtime/runtime-bridge";
 import TsAboutScreen from "./screens/about/about-screen";
 import TsBenchScreen from "./screens/bench/bench-screen";
 import TsBrowseScreen from "./screens/browse/browse-screen";
@@ -33,4 +34,5 @@ main(() => {
     registerAnchorNode(TsAboutScreen);
     registerAnchorNode(TsMixedGridScreen);
     registerAnchorNode(TsFighter);
+    registerAnchorNode(TsRuntimeBridge);
 });

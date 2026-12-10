@@ -19,7 +19,12 @@ sub init()
     m.firstPaintMs = -1
     m.grid.observeField("itemFocused", "onItemFocused")
     m.grid.observeField("itemSelected", "onItemSelected")
-    m.status.observeField("retry", "loadNextPage")
+    m.status.observeField("retry", "retry")
+    loadNextPage()
+end sub
+
+sub retry()
+    m.openedAt.Mark()
     loadNextPage()
 end sub
 

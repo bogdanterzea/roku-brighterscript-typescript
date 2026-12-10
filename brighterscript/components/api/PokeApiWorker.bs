@@ -15,23 +15,41 @@ end sub
 sub serve()
     m.port = CreateObject("roMessagePort")
     m.top.observeField("request", m.port)
+    m.top.observeField("failRequests", m.port)
+    ' The task thread starts a moment after control = "run", and a field written before these
+    ' observers existed fires no event. Until `ready` is set, Api.request queues tickets in
+    ' `backlog` instead; it is drained now and, for a few seconds, on every pass of the loop,
+    ' because a ticket can be queued in the instant between setting `ready` and reading it.
+    m.failuresLeft = m.top.failRequests
+    m.top.ready = true
+    m.startedAt = CreateObject("roTimespan")
     m.cache = {}
     m.cacheOrder = []
     m.jobs = {}
     m.queue = []
     m.counters = { requests: 0, network: 0, cacheHits: 0, joined: 0, failures: 0, chars: 0 }
+    drainBacklog()
 
     while true
         msg = wait(250, m.port)
         msgType = type(msg)
-        if msgType = "roSGNodeEvent"
+        if msgType = "roSGNodeEvent" and msg.getField() = "failRequests"
+            m.failuresLeft = msg.getData()
+        else if msgType = "roSGNodeEvent"
             ticket = msg.getData()
             if ticket <> invalid then accept(ticket)
         else if msgType = "roUrlEvent"
             finish(msg)
         end if
         expireSlowJobs()
+        if m.startedAt.TotalMilliseconds() < 3000 then drainBacklog()
     end while
+end sub
+
+sub drainBacklog()
+    for each ticket in m.top.backlog
+        accept(ticket)
+    end for
 end sub
 
 sub accept(ticket as object)
@@ -63,6 +81,11 @@ sub accept(ticket as object)
 end sub
 
 sub start(pending as object)
+    if m.failuresLeft > 0
+        m.failuresLeft--
+        respond([pending.ticket], { ok: false, status: 0, error: "Simulated network failure (failRequests)", fromCache: false })
+        return
+    end if
     transfer = CreateObject("roUrlTransfer")
     transfer.SetUrl(pending.url)
     transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
