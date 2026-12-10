@@ -13,9 +13,10 @@
             <Label id="deviceChipText" height="56" vertAlign="center" />
         </Group>
 
-        <Group id="rowsClip" translation="[80, 196]" clippingRect="[0, 0, 1130, 844]">
+        <Group id="rowsClip" translation="[80, 196]" clippingRect="[0, 0, 1140, 884]">
             <Group id="rowsTrack" />
         </Group>
+        <Poster id="bottomFade" uri="pkg:/images/fade-bottom.png" translation="[80, 940]" width="1140" height="140" />
 
         <Group id="infoPanel" translation="[1250, 196]">
             <Rectangle id="infoBackground" width="590" height="820" color="0x1A1F3DFF" />

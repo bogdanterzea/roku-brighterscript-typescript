@@ -2,7 +2,9 @@ import "pkg:/source/shared/Ui.bs"
 import "pkg:/source/shared/Routes.bs"
 
 const ROW_HEIGHT = 96
-const VIEWPORT_HEIGHT = 844
+const VIEWPORT_HEIGHT = 884
+' Rows keep this far from the bottom edge, where the fade starts.
+const BOTTOM_MARGIN = 120
 
 sub init()
     m.colors = Theme.colors()
@@ -17,6 +19,7 @@ sub init()
     showDevice()
 
     m.track = m.top.findNode("rowsTrack")
+    m.bottomFade = m.top.findNode("bottomFade")
     m.scrollTween = m.top.findNode("scrollTween")
     m.scrollAnim = m.top.findNode("scrollAnim")
     m.scrollY = 0
@@ -91,6 +94,8 @@ sub buildRows()
         m.rows.Push(row)
         y += ROW_HEIGHT
     end for
+    m.maxScroll = y - VIEWPORT_HEIGHT + 40
+    if m.maxScroll < 0 then m.maxScroll = 0
 end sub
 
 function addSection(text as string, y as integer) as integer
@@ -141,14 +146,16 @@ end function
 
 sub scrollTo(row as object)
     target = m.scrollY
-    if row.y + ROW_HEIGHT > m.scrollY + VIEWPORT_HEIGHT then target = row.y + ROW_HEIGHT - VIEWPORT_HEIGHT + 24
+    if row.y + ROW_HEIGHT > m.scrollY + VIEWPORT_HEIGHT - BOTTOM_MARGIN then target = row.y + ROW_HEIGHT - VIEWPORT_HEIGHT + BOTTOM_MARGIN
     ' Keep the section heading above the first row of each section in view.
     if row.y - 60 < m.scrollY then target = row.y - 60
     if target < 0 then target = 0
+    if target > m.maxScroll then target = m.maxScroll
     if target = m.scrollY then return
     m.scrollTween.keyValue = [[0, -m.scrollY], [0, -target]]
     m.scrollAnim.control = "start"
     m.scrollY = target
+    m.bottomFade.visible = target < m.maxScroll
 end sub
 
 sub describe(row as object)

@@ -77,12 +77,12 @@ namespace Routes
     function hybrids() as object
         return [
             {
-                id: "battle", title: "Battle arena", caption: "A BrighterScript and a TypeScript fighter in one scene",
+                id: "battle", title: "Battle arena", caption: "Two fighters, one per language",
                 component: "HybridBattleScreen",
                 tech: "BrighterScript host observes a TypeScript anchor node and the other way round"
             },
             {
-                id: "mixedGrid", title: "Mixed grid", caption: "A TypeScript screen whose cells are BrighterScript",
+                id: "mixedGrid", title: "Mixed grid", caption: "TypeScript screen, BrighterScript cells",
                 component: "TsMixedGridScreen",
                 tech: "TypeScript drives a native MarkupGrid whose item component is BrighterScript XML"
             }
