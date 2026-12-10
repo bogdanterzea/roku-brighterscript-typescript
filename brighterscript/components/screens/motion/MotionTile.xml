@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The frame of one motion demo, drawn by its owner's virtual focus. The demo itself is a sibling. -->
+<component name="MotionTile" extends="Group">
+    <interface>
+        <field id="title" type="string" onChange="onText" />
+        <field id="caption" type="string" onChange="onText" />
+        <field id="focused" type="boolean" onChange="paint" />
+    </interface>
+    <children>
+        <Rectangle id="background" width="408" height="340" />
+        <Rectangle id="stage" translation="[16, 16]" width="376" height="218" color="0x080A1880" />
+        <Label id="titleLabel" translation="[24, 250]" />
+        <Label id="captionLabel" translation="[24, 292]" width="360" />
+    </children>
+</component>

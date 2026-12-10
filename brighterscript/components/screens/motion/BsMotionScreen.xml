@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsMotionScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" title="Motion" lang="bs" subtitle="Animation, SequentialAnimation, ParallelAnimation  ·  Float, Vector2D and ColorFieldInterpolator declared in XML" />
+        <LabButton id="playAll" translation="[96, 214]" buttonWidth="220" />
+        <Label id="hint" translation="[348, 214]" height="64" vertAlign="center" text="OK on a tile replays its animation" />
+        <Group id="grid" translation="[96, 310]">
+            <Group id="tile0">
+                <MotionTile id="frame0" />
+                <Poster id="fadeBall" uri="pkg:/images/pokeball.png" translation="[144, 65]" width="120" height="120" />
+                <Animation id="fadeAnim" duration="1.2" easeFunction="inOutQuad">
+                    <FloatFieldInterpolator key="[0, 0.5, 1]" keyValue="[1, 0, 1]" fieldToInterp="fadeBall.opacity" />
+                </Animation>
+            </Group>
+            <Group id="tile1" translation="[440, 0]">
+                <MotionTile id="frame1" />
+                <Rectangle id="slideRail" translation="[40, 196]" width="328" height="4" color="0xFFFFFF1A" />
+                <Poster id="slideBall" uri="pkg:/images/pokeball.png" translation="[40, 77]" width="96" height="96" />
+                <Animation id="slideAnim" duration="0.8" easeFunction="outCubic">
+                    <Vector2DFieldInterpolator key="[0, 1]" keyValue="[[40, 77], [272, 77]]" fieldToInterp="slideBall.translation" />
+                </Animation>
+            </Group>
+            <Group id="tile2" translation="[880, 0]">
+                <MotionTile id="frame2" />
+                <Poster id="pulseBall" uri="pkg:/images/pokeball.png" translation="[144, 65]" width="120" height="120" scaleRotateCenter="[60, 60]" />
+                <Animation id="pulseAnim" duration="0.9" easeFunction="inOutQuad" repeat="true">
+                    <Vector2DFieldInterpolator key="[0, 0.5, 1]" keyValue="[[1, 1], [1.3, 1.3], [1, 1]]" fieldToInterp="pulseBall.scale" />
+                </Animation>
+            </Group>
+            <Group id="tile3" translation="[1320, 0]">
+                <MotionTile id="frame3" />
+                <Poster id="spinBall" uri="pkg:/images/pokeball.png" translation="[144, 65]" width="120" height="120" scaleRotateCenter="[60, 60]" />
+                <!-- Positive rotation turns counter-clockwise, so a clockwise turn ends at -2π. -->
+                <Animation id="spinAnim" duration="1.2" easeFunction="inOutCubic">
+                    <FloatFieldInterpolator key="[0, 1]" keyValue="[0, -6.2832]" fieldToInterp="spinBall.rotation" />
+                </Animation>
+            </Group>
+            <Group id="tile4" translation="[0, 372]">
+                <MotionTile id="frame4" />
+                <Rectangle id="swatch" translation="[94, 65]" width="220" height="120" color="0xE3350DFF" />
+                <Animation id="colorAnim" duration="2.4" easeFunction="linear">
+                    <ColorFieldInterpolator key="[0, 0.25, 0.5, 0.75, 1]" keyValue="[0xE3350DFF, 0xFFCB05FF, 0x14B8A6FF, 0x3178C6FF, 0xE3350DFF]" fieldToInterp="swatch.color" />
+                </Animation>
+            </Group>
+            <Group id="tile5" translation="[440, 372]">
+                <MotionTile id="frame5" />
+                <Poster id="sequenceBall" uri="pkg:/images/pokeball.png" translation="[40, 77]" width="96" height="96" scaleRotateCenter="[48, 48]" />
+                <SequentialAnimation id="sequenceAnim">
+                    <Animation duration="0.6" easeFunction="outCubic">
+                        <Vector2DFieldInterpolator key="[0, 1]" keyValue="[[40, 77], [272, 77]]" fieldToInterp="sequenceBall.translation" />
+                    </Animation>
+                    <Animation duration="0.6" easeFunction="inOutQuad">
+                        <FloatFieldInterpolator key="[0, 0.5, 1]" keyValue="[1, 0.15, 1]" fieldToInterp="sequenceBall.opacity" />
+                    </Animation>
+                    <Animation duration="0.6" easeFunction="inOutQuad">
+                        <Vector2DFieldInterpolator key="[0, 0.5, 1]" keyValue="[[1, 1], [1.5, 1.5], [1, 1]]" fieldToInterp="sequenceBall.scale" />
+                    </Animation>
+                </SequentialAnimation>
+            </Group>
+            <Group id="tile6" translation="[880, 372]">
+                <MotionTile id="frame6" />
+                <Poster id="parallelBall" uri="pkg:/images/pokeball.png" translation="[40, 77]" width="96" height="96" scale="[0.5, 0.5]" scaleRotateCenter="[48, 48]" />
+                <ParallelAnimation id="parallelAnim">
+                    <Animation duration="1" easeFunction="outCubic">
+                        <Vector2DFieldInterpolator key="[0, 1]" keyValue="[[40, 77], [272, 77]]" fieldToInterp="parallelBall.translation" />
+                    </Animation>
+                    <Animation duration="1" easeFunction="outCubic">
+                        <Vector2DFieldInterpolator key="[0, 1]" keyValue="[[0.5, 0.5], [1.25, 1.25]]" fieldToInterp="parallelBall.scale" />
+                    </Animation>
+                </ParallelAnimation>
+            </Group>
+            <Group id="tile7" translation="[1320, 372]">
+                <MotionTile id="frame7" />
+                <Label id="linearLabel" translation="[32, 46]" height="28" vertAlign="center" text="linear" />
+                <Label id="cubicLabel" translation="[32, 111]" height="28" vertAlign="center" text="outCubic" />
+                <Label id="bounceLabel" translation="[32, 176]" height="28" vertAlign="center" text="outBounce" />
+                <Rectangle id="finishLine" translation="[376, 32]" width="3" height="186" color="0xFFFFFF40" />
+                <Rectangle id="raceLinear" translation="[150, 46]" width="28" height="28" color="0xF4F5FBFF" />
+                <Rectangle id="raceCubic" translation="[150, 111]" width="28" height="28" color="0xFFCB05FF" />
+                <Rectangle id="raceBounce" translation="[150, 176]" width="28" height="28" color="0xE3350DFF" />
+                <!-- Easing belongs to an Animation, not to an interpolator, so each runner needs its own. -->
+                <ParallelAnimation id="raceAnim">
+                    <Animation duration="1.6" easeFunction="linear">
+                        <Vector2DFieldInterpolator key="[0, 1]" keyValue="[[150, 46], [348, 46]]" fieldToInterp="raceLinear.translation" />
+                    </Animation>
+                    <Animation duration="1.6" easeFunction="outCubic">
+                        <Vector2DFieldInterpolator key="[0, 1]" keyValue="[[150, 111], [348, 111]]" fieldToInterp="raceCubic.translation" />
+                    </Animation>
+                    <Animation duration="1.6" easeFunction="linear">
+                        <Vector2DFieldInterpolator id="bounceTrack" fieldToInterp="raceBounce.translation" />
+                    </Animation>
+                </ParallelAnimation>
+            </Group>
+        </Group>
+    </children>
+</component>

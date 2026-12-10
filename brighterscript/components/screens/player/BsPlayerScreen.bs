@@ -1,0 +1,406 @@
+import "pkg:/source/shared/Store.bs"
+import "pkg:/source/shared/Ui.bs"
+
+' The only resource in the app that does not come from PokeAPI, which has no video.
+const STREAM_URL = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+const STREAM_FORMAT = "hls"
+const STREAM_TITLE = "Big Buck Bunny"
+const RESUME_KEY = "big-buck-bunny"
+
+const RESUME_THRESHOLD = 10
+const SEEK_SECONDS = 10
+const SKIP_SECONDS = 30
+const TRACK_X = 96
+const TRACK_WIDTH = 1728
+
+sub init()
+    m.colors = Theme.colors()
+    m.video = m.top.findNode("video")
+    m.overlay = m.top.findNode("overlay")
+    m.header = m.top.findNode("header")
+    m.header.title = STREAM_TITLE
+    m.controls = m.top.findNode("controls")
+    m.stateDot = m.top.findNode("stateDot")
+    m.stateLabel = m.top.findNode("stateLabel")
+    m.fill = m.top.findNode("fill")
+    m.knob = m.top.findNode("knob")
+    m.elapsedLabel = m.top.findNode("elapsedLabel")
+    m.durationLabel = m.top.findNode("durationLabel")
+    m.status = m.top.findNode("status")
+    m.prompt = m.top.findNode("resumePrompt")
+    m.resumeButton = m.top.findNode("resumeButton")
+    m.restartButton = m.top.findNode("restartButton")
+    m.hideTimer = m.top.findNode("hideTimer")
+    m.saveTimer = m.top.findNode("saveTimer")
+    m.overlayFade = m.top.findNode("overlayFade")
+    m.overlayTween = m.top.findNode("overlayTween")
+    styleNodes()
+    buildHints()
+
+    m.mode = "starting"
+    m.position = 0
+    m.duration = 0
+    m.seekTarget = -1
+    m.overlayShown = true
+    m.leaving = false
+    m.firstFrameMs = -1
+    m.resolution = ""
+    m.bitrate = 0
+
+    m.video.observeField("state", "onVideoState")
+    m.video.observeField("position", "onPosition")
+    m.video.observeField("duration", "onDuration")
+    m.video.observeField("streamingSegment", "onSegment")
+    m.hideTimer.observeField("fire", "onHideTimer")
+    m.saveTimer.observeField("fire", "onSaveTimer")
+    m.status.observeField("retry", "onRetry")
+
+    focusOn(m.top)
+    saved = Store.resumePosition(RESUME_KEY)
+    if saved > RESUME_THRESHOLD then showResumePrompt(saved) else startPlayback(0)
+end sub
+
+sub styleNodes()
+    shade(m.top.findNode("topShade"), ["0x080A18F2", "0x080A1800"])
+    shade(m.top.findNode("bottomShade"), ["0x080A1800", "0x080A18F2"])
+    m.stateLabel.font = Theme.font(28, true)
+    m.stateLabel.color = m.colors.text
+    m.elapsedLabel.font = Theme.font(24)
+    m.elapsedLabel.color = m.colors.text
+    m.durationLabel.font = Theme.font(24)
+    m.durationLabel.color = m.colors.textMuted
+    m.fill.color = m.colors.pokeYellow
+    Ui.round(m.stateDot, 8)
+    Ui.round(m.top.findNode("track"), 5)
+    Ui.round(m.fill, 5)
+    Ui.round(m.knob, 14)
+
+    Ui.round(m.top.findNode("promptBackground"), 32, 2, m.colors.stroke)
+    m.top.findNode("promptBackground").color = m.colors.surface
+    section = m.top.findNode("promptSection")
+    section.font = Theme.font(22, true)
+    section.color = m.colors.pokeYellow
+    title = m.top.findNode("promptTitle")
+    title.font = Theme.font(34, true)
+    title.color = m.colors.text
+    caption = m.top.findNode("promptCaption")
+    caption.font = Theme.font(24)
+    caption.color = m.colors.textMuted
+    m.resumeButton.accent = m.colors.brighterscript
+    m.restartButton.accent = m.colors.brighterscript
+    m.restartButton.text = "Start over"
+end sub
+
+' A top-to-bottom scrim keeps the overlay readable over a bright frame without boxing the video in.
+' The gradient is drawn over the node's own colour, so the node turns transparent once the Effect
+' exists; without one it keeps its flat translucent fill. Angle 0 runs bottom to top, 90 left to right.
+sub shade(node as object, gradient as object)
+    ' bs:disable-next-line: 1128
+    effect = CreateObject("roSGNode", "Effect")
+    if effect = invalid then return
+    effect.gradientStyle = "linear"
+    effect.gradientColors = gradient
+    effect.gradientAngle = 180
+    node.effect = effect
+    node.color = "0x080A1800"
+end sub
+
+sub buildHints()
+    hints = m.top.findNode("hints")
+    for each hint in [
+        { key: "OK", label: "Play or pause", x: 0, keyWidth: 64 },
+        { key: "LEFT / RIGHT", label: "Seek 10 s", x: 272, keyWidth: 168 },
+        { key: "REW / FWD", label: "Seek 30 s", x: 598, keyWidth: 136 },
+        { key: "BACK", label: "Leave", x: 892, keyWidth: 88 }
+    ]
+        chip = hints.createChild("Rectangle")
+        chip.translation = [hint.x, 0]
+        chip.width = hint.keyWidth
+        chip.height = 40
+        chip.color = "0xFFFFFF26"
+        Ui.round(chip, 10)
+        keyLabel = Ui.label(hint.key, 20, m.colors.text, true)
+        keyLabel.translation = [hint.x, 0]
+        keyLabel.width = hint.keyWidth
+        keyLabel.height = 40
+        keyLabel.horizAlign = "center"
+        keyLabel.vertAlign = "center"
+        hints.appendChild(keyLabel)
+        caption = Ui.label(hint.label, 24, m.colors.textMuted)
+        caption.translation = [hint.x + hint.keyWidth + 12, 0]
+        caption.height = 40
+        caption.vertAlign = "center"
+        hints.appendChild(caption)
+    end for
+end sub
+
+sub showResumePrompt(seconds as integer)
+    m.mode = "prompt"
+    m.resumeFrom = seconds
+    m.resumeButton.text = "Resume from " + formatClock(seconds)
+    m.promptIndex = 0
+    m.prompt.visible = true
+    ' An idle Video still punches through to the empty video plane and would black out the backdrop.
+    m.video.visible = false
+    paintPrompt()
+end sub
+
+sub paintPrompt()
+    m.resumeButton.focused = m.promptIndex = 0
+    m.restartButton.focused = m.promptIndex = 1
+end sub
+
+sub startPlayback(fromSeconds as integer)
+    m.mode = "playing"
+    m.prompt.visible = false
+    m.video.visible = true
+    m.position = fromSeconds
+    m.seekTarget = -1
+    m.firstFrameMs = -1
+    m.header.metrics = ""
+    content = CreateObject("roSGNode", "ContentNode")
+    content.title = STREAM_TITLE
+    content.url = STREAM_URL
+    content.streamFormat = STREAM_FORMAT
+    content.playStart = fromSeconds
+    m.video.content = content
+    m.startClock = CreateObject("roTimespan")
+    m.video.control = "play"
+    m.saveTimer.control = "start"
+    m.controls.visible = true
+    m.status.state = "loading"
+    m.status.message = "Starting the stream…"
+    m.status.detail = ""
+    focusOn(m.top)
+    showOverlay()
+    paintState()
+    paintProgress()
+end sub
+
+' After an error the Video node goes on to report "finished", which must not clear the resume point.
+sub onVideoState()
+    if m.mode = "error" then return
+    state = m.video.state
+    if state = "buffering"
+        m.status.state = "loading"
+        if m.firstFrameMs < 0 then m.status.message = "Starting the stream…" else m.status.message = "Buffering…"
+    else if state = "playing"
+        m.status.state = "hidden"
+        m.seekTarget = -1
+        if m.firstFrameMs < 0
+            m.firstFrameMs = m.startClock.TotalMilliseconds()
+            showMetrics()
+        end if
+    else if state = "paused"
+        m.status.state = "hidden"
+    else if state = "finished"
+        m.status.state = "hidden"
+        m.position = 0
+        Store.saveResumePosition(RESUME_KEY, 0)
+    else if state = "error"
+        showError()
+        return
+    end if
+    showOverlay()
+    paintState()
+    paintProgress()
+end sub
+
+sub showError()
+    m.mode = "error"
+    m.saveTimer.control = "stop"
+    m.hideTimer.control = "stop"
+    m.controls.visible = false
+    revealOverlay()
+    m.status.state = "error"
+    m.status.message = "The stream did not play"
+    m.status.detail = `${m.video.errorMsg} (code ${m.video.errorCode})`
+    focusOn(m.status)
+end sub
+
+sub onRetry()
+    startPlayback(Int(m.position))
+end sub
+
+sub onPosition()
+    m.position = m.video.position
+    if m.seekTarget >= 0 and Abs(m.position - m.seekTarget) < 2
+        m.seekTarget = -1
+        paintState()
+    end if
+    paintProgress()
+end sub
+
+sub onDuration()
+    m.duration = m.video.duration
+    paintProgress()
+end sub
+
+' Segments report the rendition being played, so the chip follows adaptive bitrate switches.
+sub onSegment()
+    segment = m.video.streamingSegment
+    if segment = invalid or AsWhole(segment.width) <= 0 then return
+    m.resolution = `${segment.width}×${segment.height}`
+    m.bitrate = AsWhole(segment.segBitrateBps)
+    showMetrics()
+end sub
+
+sub showMetrics()
+    parts = []
+    if m.firstFrameMs >= 0 then parts.Push("first frame in " + Ui.formatMs(m.firstFrameMs))
+    if m.resolution <> "" then parts.Push(m.resolution)
+    if m.bitrate > 0 then parts.Push(`${m.bitrate \ 1000000}.${(m.bitrate \ 100000) mod 10} Mbps`)
+    m.header.metrics = parts.Join("  ·  ")
+end sub
+
+function shownPosition() as float
+    if m.seekTarget >= 0 then return m.seekTarget
+    return m.position
+end function
+
+sub paintProgress()
+    position = shownPosition()
+    fraction = 0
+    if m.duration > 0 then fraction = position / m.duration
+    if fraction > 1 then fraction = 1
+    m.fill.width = TRACK_WIDTH * fraction
+    m.knob.translation = [TRACK_X + TRACK_WIDTH * fraction - 14, 871]
+    m.elapsedLabel.text = formatClock(position)
+    if m.duration > 0 then m.durationLabel.text = formatClock(m.duration) else m.durationLabel.text = "-:--"
+end sub
+
+sub paintState()
+    state = m.video.state
+    text = "Starting"
+    color = m.colors.textMuted
+    if m.seekTarget >= 0
+        text = "Seeking to " + formatClock(m.seekTarget)
+        color = m.colors.pokeYellow
+    else if state = "playing"
+        text = "Playing"
+        color = m.colors.success
+    else if state = "paused"
+        text = "Paused"
+        color = m.colors.pokeYellow
+    else if state = "buffering"
+        text = "Buffering"
+    else if state = "finished"
+        text = "Finished  ·  OK plays it again"
+        color = m.colors.textMuted
+    end if
+    m.stateLabel.text = text
+    m.stateDot.color = color
+end sub
+
+function formatClock(seconds as float) as string
+    whole = Int(seconds)
+    remainder = whole mod 60
+    if remainder < 10 then return `${whole \ 60}:0${remainder}`
+    return `${whole \ 60}:${remainder}`
+end function
+
+sub showOverlay()
+    revealOverlay()
+    m.hideTimer.control = "stop"
+    if m.mode = "playing" and m.video.state = "playing" then m.hideTimer.control = "start"
+end sub
+
+sub revealOverlay()
+    if m.overlayShown then return
+    m.overlayShown = true
+    fadeOverlay(1)
+end sub
+
+sub onHideTimer()
+    if m.mode <> "playing" or m.video.state <> "playing" or not m.overlayShown then return
+    m.overlayShown = false
+    fadeOverlay(0)
+end sub
+
+sub fadeOverlay(target as float)
+    m.overlayTween.keyValue = [m.overlay.opacity, target]
+    m.overlayFade.control = "start"
+end sub
+
+sub togglePause()
+    state = m.video.state
+    if state = "playing" or state = "buffering"
+        m.video.control = "pause"
+    else if state = "paused"
+        m.video.control = "resume"
+    else if state = "finished"
+        startPlayback(0)
+    end if
+end sub
+
+' Presses arrive faster than the player reports its new position, so they add up on the target.
+sub seekBy(seconds as integer)
+    state = m.video.state
+    if m.duration <= 0 or not (state = "playing" or state = "paused" or state = "buffering") then return
+    target = shownPosition() + seconds
+    if target < 0 then target = 0
+    if target > m.duration - 1 then target = m.duration - 1
+    m.seekTarget = target
+    m.video.seek = target
+    paintState()
+    paintProgress()
+end sub
+
+sub savePosition()
+    if m.mode <> "playing" or m.video.state = "finished" then return
+    Store.saveResumePosition(RESUME_KEY, Int(shownPosition()))
+end sub
+
+sub onSaveTimer()
+    if m.video.state = "playing" then savePosition()
+end sub
+
+sub onActiveChanged(active as boolean)
+    if active or m.leaving then return
+    state = m.video.state
+    if state = "playing" or state = "buffering" then m.video.control = "pause"
+    savePosition()
+end sub
+
+' Saved before stopping: a stopped Video reports position 0.
+sub leave()
+    if m.leaving then return
+    savePosition()
+    m.leaving = true
+    m.hideTimer.control = "stop"
+    m.saveTimer.control = "stop"
+    m.video.control = "stop"
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "back"
+        leave()
+        return false
+    end if
+    if m.mode = "prompt" then return onPromptKey(key)
+    if m.mode <> "playing" then return key = "up" or key = "down" or key = "left" or key = "right"
+    showOverlay()
+    if key = "OK" or key = "play"
+        togglePause()
+    else if key = "left"
+        seekBy(-SEEK_SECONDS)
+    else if key = "right"
+        seekBy(SEEK_SECONDS)
+    else if key = "rewind"
+        seekBy(-SKIP_SECONDS)
+    else if key = "fastforward"
+        seekBy(SKIP_SECONDS)
+    end if
+    return true
+end function
+
+function onPromptKey(key as string) as boolean
+    if key = "left" or key = "right"
+        if key = "left" then m.promptIndex = 0 else m.promptIndex = 1
+        paintPrompt()
+    else if key = "OK"
+        if m.promptIndex = 0 then startPlayback(m.resumeFrom) else startPlayback(0)
+    end if
+    return true
+end function
