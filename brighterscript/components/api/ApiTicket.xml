@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One request to the API worker. The caller observes `response`; the worker writes it once. -->
+<component name="ApiTicket" extends="Node">
+    <interface>
+        <field id="url" type="string" />
+        <field id="shape" type="string" value="raw" />
+        <field id="response" type="assocarray" />
+    </interface>
+</component>

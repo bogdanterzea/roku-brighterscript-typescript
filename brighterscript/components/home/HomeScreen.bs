@@ -1,0 +1,216 @@
+import "pkg:/source/shared/Ui.bs"
+import "pkg:/source/shared/Routes.bs"
+
+const ROW_HEIGHT = 96
+const VIEWPORT_HEIGHT = 844
+
+sub init()
+    m.colors = Theme.colors()
+    m.top.findNode("title").font = Theme.font(64, true)
+    m.top.findNode("title").color = m.colors.text
+    m.top.findNode("subtitle").font = Theme.font(26)
+    m.top.findNode("subtitle").color = m.colors.textMuted
+    Ui.round(m.top.findNode("logoShell"), 42, 5, "0x0E1124FF")
+    Ui.round(m.top.findNode("logoButton"), 15, 6, "0x0E1124FF")
+    Ui.round(m.top.findNode("infoBackground"), 28)
+    styleInfoPanel()
+    showDevice()
+
+    m.track = m.top.findNode("rowsTrack")
+    m.scrollTween = m.top.findNode("scrollTween")
+    m.scrollAnim = m.top.findNode("scrollAnim")
+    m.scrollY = 0
+    m.rows = []
+    m.rowIndex = 0
+    m.column = 0
+    buildRows()
+    moveFocus(0, 0)
+end sub
+
+sub styleInfoPanel()
+    eyebrow = m.top.findNode("infoEyebrow")
+    eyebrow.font = Theme.font(22, true)
+    eyebrow.color = m.colors.pokeYellow
+    infoTitle = m.top.findNode("infoTitle")
+    infoTitle.font = Theme.font(44, true)
+    infoTitle.color = m.colors.text
+    caption = m.top.findNode("infoCaption")
+    caption.font = Theme.font(28)
+    caption.color = m.colors.textMuted
+    for each id in ["infoBsLabel", "infoTsLabel"]
+        m.top.findNode(id).font = Theme.font(22, true)
+    end for
+    m.top.findNode("infoBsLabel").color = m.colors.brighterscript
+    m.top.findNode("infoTsLabel").color = "0x5B9BE6FF"
+    for each id in ["infoBsText", "infoTsText"]
+        node = m.top.findNode(id)
+        node.font = Theme.font(28)
+        node.color = m.colors.text
+    end for
+    hint = m.top.findNode("infoHint")
+    hint.font = Theme.font(22)
+    hint.color = m.colors.textFaint
+end sub
+
+sub showDevice()
+    device = CreateObject("roDeviceInfo")
+    os = device.GetOSVersion()
+    text = m.top.findNode("deviceChipText")
+    text.font = Theme.font(24)
+    text.color = m.colors.textMuted
+    text.text = `${device.GetModelDisplayName()}  ·  Roku OS ${os.major}.${os.minor}.${os.revision}`
+    width = text.boundingRect().width + 56
+    background = m.top.findNode("deviceChipBackground")
+    background.width = width
+    Ui.round(background, 28)
+    text.translation = [28, 0]
+    m.top.findNode("deviceChip").translation = [1840 - width, 64]
+end sub
+
+sub buildRows()
+    y = 0
+    y = addSection("FEATURES  ·  EACH ONE BUILT TWICE", y)
+    for each feature in Routes.features()
+        row = addRow(feature.title, feature.caption, y)
+        row.feature = feature
+        row.kind = "feature"
+        row.buttons = [
+            addButton(row.node, "BrighterScript", "bs", 560, 260),
+            addButton(row.node, "TypeScript", "ts", 840, 260)
+        ]
+        m.rows.Push(row)
+        y += ROW_HEIGHT
+    end for
+    y += 24
+    y = addSection("HYBRID  ·  BOTH LANGUAGES IN ONE SCREEN", y)
+    for each hybrid in Routes.hybrids()
+        row = addRow(hybrid.title, hybrid.caption, y)
+        row.feature = hybrid
+        row.kind = "hybrid"
+        row.buttons = [addButton(row.node, "Open", "hybrid", 560, 540)]
+        m.rows.Push(row)
+        y += ROW_HEIGHT
+    end for
+end sub
+
+function addSection(text as string, y as integer) as integer
+    heading = Ui.label(text, 22, m.colors.pokeYellow, true)
+    heading.translation = [16, y + 8]
+    m.track.appendChild(heading)
+    return y + 52
+end function
+
+function addRow(title as string, caption as string, y as integer) as object
+    node = m.track.createChild("Group")
+    node.translation = [0, y]
+    titleLabel = Ui.label(title, 32, m.colors.text, true)
+    titleLabel.translation = [16, 6]
+    titleLabel.width = 520
+    node.appendChild(titleLabel)
+    captionLabel = Ui.label(caption, 24, m.colors.textMuted)
+    captionLabel.translation = [16, 48]
+    captionLabel.width = 520
+    node.appendChild(captionLabel)
+    return { node: node, y: y }
+end function
+
+function addButton(parent as object, text as string, lang as string, x as integer, width as integer) as object
+    button = parent.createChild("LabButton")
+    button.translation = [x, 8]
+    button.buttonWidth = width
+    button.accent = Theme.languageColor(lang)
+    button.text = text
+    return button
+end function
+
+sub moveFocus(rowIndex as integer, column as integer)
+    previous = m.rows[m.rowIndex]
+    previous.buttons[clampColumn(previous, m.column)].focused = false
+    m.rowIndex = rowIndex
+    m.column = column
+    row = m.rows[rowIndex]
+    row.buttons[clampColumn(row, column)].focused = true
+    scrollTo(row)
+    describe(row)
+end sub
+
+function clampColumn(row as object, column as integer) as integer
+    if column >= row.buttons.Count() then return row.buttons.Count() - 1
+    return column
+end function
+
+sub scrollTo(row as object)
+    target = m.scrollY
+    if row.y + ROW_HEIGHT > m.scrollY + VIEWPORT_HEIGHT then target = row.y + ROW_HEIGHT - VIEWPORT_HEIGHT + 24
+    ' Keep the section heading above the first row of each section in view.
+    if row.y - 60 < m.scrollY then target = row.y - 60
+    if target < 0 then target = 0
+    if target = m.scrollY then return
+    m.scrollTween.keyValue = [[0, -m.scrollY], [0, -target]]
+    m.scrollAnim.control = "start"
+    m.scrollY = target
+end sub
+
+sub describe(row as object)
+    feature = row.feature
+    eyebrow = m.top.findNode("infoEyebrow")
+    bsLabel = m.top.findNode("infoBsLabel")
+    tsLabel = m.top.findNode("infoTsLabel")
+    tsText = m.top.findNode("infoTsText")
+    m.top.findNode("infoTitle").text = feature.title
+    m.top.findNode("infoCaption").text = feature.caption
+    if row.kind = "hybrid"
+        eyebrow.text = "HYBRID SCREEN"
+        bsLabel.text = "HOW IT WORKS"
+        bsLabel.color = m.colors.hybrid
+        m.top.findNode("infoBsText").text = feature.tech
+        tsLabel.visible = false
+        tsText.visible = false
+    else
+        eyebrow.text = `FEATURE ${m.rowIndex + 1} OF ${Routes.features().Count()}`
+        bsLabel.text = "BRIGHTERSCRIPT"
+        bsLabel.color = m.colors.brighterscript
+        m.top.findNode("infoBsText").text = feature.bsTech
+        tsLabel.visible = true
+        tsText.visible = true
+        tsText.text = feature.tsTech
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    row = m.rows[m.rowIndex]
+    if key = "down" and m.rowIndex < m.rows.Count() - 1
+        moveFocus(m.rowIndex + 1, m.column)
+        return true
+    else if key = "up" and m.rowIndex > 0
+        moveFocus(m.rowIndex - 1, m.column)
+        return true
+    else if key = "right" and row.kind = "feature" and m.column = 0
+        moveFocus(m.rowIndex, 1)
+        return true
+    else if key = "left" and row.kind = "feature" and m.column = 1
+        moveFocus(m.rowIndex, 0)
+        return true
+    else if key = "OK"
+        open(row)
+        return true
+    end if
+    ' Up on the first row and down on the last are swallowed so focus never leaves the list.
+    return key = "up" or key = "down" or key = "left" or key = "right"
+end function
+
+sub open(row as object)
+    feature = row.feature
+    if row.kind = "hybrid"
+        openScreen(feature.component)
+        return
+    end if
+    params = feature.params
+    if params = invalid then params = {}
+    if m.column = 0
+        openScreen(feature.bs, params)
+    else
+        openScreen(feature.ts, params)
+    end if
+end sub

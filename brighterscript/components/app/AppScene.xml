@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="AppScene" extends="Scene">
+    <interface>
+        <field id="launchArgs" type="assocarray" onChange="onLaunchArgs" />
+        <field id="inputArgs" type="assocarray" onChange="onInputArgs" />
+        <field id="exitRequested" type="boolean" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Rectangle id="backdrop" width="1920" height="1080" color="0x0E1124FF" />
+        <Poster id="glow" uri="pkg:/images/backdrop-glow.png" width="1920" height="1080" opacity="0.9" />
+        <Group id="screens" />
+        <Toast id="toast" />
+    </children>
+</component>

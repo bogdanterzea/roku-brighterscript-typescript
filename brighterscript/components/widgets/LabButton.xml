@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A pill button drawn by its owner's virtual focus: the screen keeps real focus and flips `focused`. -->
+<component name="LabButton" extends="Group">
+    <interface>
+        <field id="text" type="string" onChange="onText" />
+        <field id="caption" type="string" onChange="onText" />
+        <field id="accent" type="color" value="0x9B5DE5FF" onChange="paint" />
+        <field id="focused" type="boolean" onChange="onFocused" />
+        <field id="enabled" type="boolean" value="true" onChange="paint" />
+        <field id="buttonWidth" type="float" value="260" onChange="layout" />
+        <field id="buttonHeight" type="float" value="64" onChange="layout" />
+    </interface>
+    <children>
+        <Group id="body">
+            <Rectangle id="background" />
+            <Rectangle id="dot" width="12" height="12" />
+            <Label id="label" vertAlign="center" />
+        </Group>
+        <Animation id="focusAnim" duration="0.16" easeFunction="outQuad">
+            <Vector2DFieldInterpolator id="scaleTween" key="[0, 1]" fieldToInterp="body.scale" />
+        </Animation>
+    </children>
+</component>

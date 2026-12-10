@@ -1,0 +1,35 @@
+sub init()
+    m.focusTarget = invalid
+    m.top.observeField("focusedChild", "lab_onFocusedChild")
+end sub
+
+' Screens move focus through here so the host can hand it back after the screen above is popped.
+sub focusOn(node as object)
+    m.focusTarget = node
+    if node <> invalid then node.setFocus(true)
+end sub
+
+sub lab_onFocusedChild()
+    if m.focusTarget <> invalid and m.top.hasFocus() then m.focusTarget.setFocus(true)
+end sub
+
+sub lab_onActiveChanged()
+    onActiveChanged(m.top.isActive)
+end sub
+
+' Override in a screen to pause timers, playback or polling while another screen covers it.
+sub onActiveChanged(active as boolean)
+    m.isActive = active
+end sub
+
+sub openScreen(component as string, params = {} as object)
+    m.top.navigate = { component: component, params: params }
+end sub
+
+sub closeScreen()
+    m.top.closeRequested = true
+end sub
+
+sub showToast(message as string)
+    m.top.toast = message
+end sub

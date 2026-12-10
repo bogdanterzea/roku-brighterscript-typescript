@@ -1,0 +1,228 @@
+' PokeAPI (https://pokeapi.co/docs/v2) addresses and the shapers that cut its large
+' responses down to what a screen draws. Shaping runs on the API worker's thread, so the
+' render thread only ever receives the small result. src/lib/poke.ts is the TypeScript twin.
+namespace Poke
+
+    const API = "https://pokeapi.co/api/v2"
+    const SPRITES = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
+    const CRIES = "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest"
+    ' National Pokédex size. The API also lists alternate forms with ids from 10001 up; they are skipped.
+    const MAX_ID = 1025
+
+    function listUrl(offset as integer, limit as integer) as string
+        return `${Poke.API}/pokemon?offset=${offset}&limit=${limit}`
+    end function
+
+    function indexUrl() as string
+        return `${Poke.API}/pokemon?offset=0&limit=${Poke.MAX_ID}`
+    end function
+
+    function pokemonUrl(id as integer) as string
+        return `${Poke.API}/pokemon/${id}`
+    end function
+
+    function speciesUrl(id as integer) as string
+        return `${Poke.API}/pokemon-species/${id}`
+    end function
+
+    function evolutionUrl(chainId as integer) as string
+        return `${Poke.API}/evolution-chain/${chainId}`
+    end function
+
+    function typeUrl(typeName as string) as string
+        return `${Poke.API}/type/${typeName}`
+    end function
+
+    function artworkUrl(id as integer) as string
+        return `${Poke.SPRITES}/other/official-artwork/${id}.png`
+    end function
+
+    function spriteUrl(id as integer) as string
+        return `${Poke.SPRITES}/${id}.png`
+    end function
+
+    function cryUrl(id as integer) as string
+        return `${Poke.CRIES}/${id}.ogg`
+    end function
+
+    function maxId() as integer
+        return Poke.MAX_ID
+    end function
+
+    function idFromUrl(url as string) as integer
+        parts = url.Tokenize("/")
+        if parts.Count() = 0 then return 0
+        return parts[parts.Count() - 1].ToInt()
+    end function
+
+    function title(name as string) as string
+        words = []
+        for each word in name.Split("-")
+            if word <> "" then words.Push(UCase(Left(word, 1)) + Mid(word, 2))
+        end for
+        return words.Join(" ")
+    end function
+
+    function numberLabel(id as integer) as string
+        digits = id.ToStr()
+        while Len(digits) < 3
+            digits = "0" + digits
+        end while
+        return "#" + digits
+    end function
+
+    function statLabel(key as string) as string
+        labels = { "hp": "HP", "attack": "Attack", "defense": "Defense", "special-attack": "Sp. Atk", "special-defense": "Sp. Def", "speed": "Speed" }
+        label = labels[key]
+        if label = invalid then return Poke.title(key)
+        return label
+    end function
+
+    function shape(kind as string, json as object) as object
+        if kind = "list" then return Poke.shapeList(json?.results, json?.count)
+        if kind = "pokemon" then return Poke.shapePokemon(json)
+        if kind = "species" then return Poke.shapeSpecies(json)
+        if kind = "evolution" then return Poke.shapeEvolution(json)
+        if kind = "type" then return Poke.shapeType(json)
+        return json
+    end function
+
+    function summary(name as string, url as string) as object
+        id = Poke.idFromUrl(url)
+        return { id: id, name: name, title: Poke.title(name), number: Poke.numberLabel(id) }
+    end function
+
+    function shapeList(results as dynamic, total as dynamic) as object
+        items = []
+        if GetInterface(results, "ifArray") <> invalid
+            for each entry in results
+                item = Poke.summary(AsText(entry?.name), AsText(entry?.url))
+                if item.id > 0 and item.id <= Poke.MAX_ID then items.Push(item)
+            end for
+        end if
+        count = Poke.MAX_ID
+        if GetInterface(total, "ifInt") <> invalid and total < count then count = total
+        return { total: count, items: items }
+    end function
+
+    function shapePokemon(json as object) as object
+        if json = invalid then return invalid
+        id = AsWhole(json.id)
+        types = []
+        for each slot in AsList(json.types)
+            types.Push(AsText(slot?.type?.name))
+        end for
+        abilities = []
+        for each slot in AsList(json.abilities)
+            name = AsText(slot?.ability?.name)
+            abilities.Push({ name: name, title: Poke.title(name), hidden: slot?.is_hidden = true })
+        end for
+        stats = []
+        total = 0
+        for each slot in AsList(json.stats)
+            key = AsText(slot?.stat?.name)
+            value = AsWhole(slot?.base_stat)
+            total += value
+            stats.Push({ key: key, label: Poke.statLabel(key), value: value })
+        end for
+        return {
+            id: id,
+            name: AsText(json.name),
+            title: Poke.title(AsText(json.name)),
+            number: Poke.numberLabel(id),
+            types: types,
+            heightM: AsWhole(json.height) / 10.0,
+            weightKg: AsWhole(json.weight) / 10.0,
+            baseExperience: AsWhole(json.base_experience),
+            abilities: abilities,
+            stats: stats,
+            statTotal: total,
+            cry: AsText(json?.cries?.latest),
+            speciesId: Poke.idFromUrl(AsText(json?.species?.url))
+        }
+    end function
+
+    function shapeSpecies(json as object) as object
+        if json = invalid then return invalid
+        genus = ""
+        for each entry in AsList(json.genera)
+            if entry?.language?.name = "en" then genus = AsText(entry.genus)
+        end for
+        ' The newest English entry is last; the oldest ones are full of line-break artefacts.
+        flavor = ""
+        for each entry in AsList(json.flavor_text_entries)
+            if entry?.language?.name = "en" then flavor = AsText(entry.flavor_text)
+        end for
+        flavor = flavor.Replace(Chr(10), " ").Replace(Chr(12), " ").Replace(Chr(13), " ").Replace(Chr(173), "")
+        generation = UCase(AsText(json?.generation?.name).Replace("generation-", ""))
+        return {
+            genus: genus,
+            flavorText: flavor,
+            color: AsText(json?.color?.name),
+            habitat: Poke.title(AsText(json?.habitat?.name)),
+            generation: generation,
+            legendary: json.is_legendary = true,
+            mythical: json.is_mythical = true,
+            captureRate: AsWhole(json.capture_rate),
+            evolutionChainId: Poke.idFromUrl(AsText(json?.evolution_chain?.url))
+        }
+    end function
+
+    function shapeEvolution(json as object) as object
+        stages = []
+        if json <> invalid then Poke.collectStages(json.chain, 0, stages)
+        return { stages: stages }
+    end function
+
+    sub collectStages(link as dynamic, depth as integer, stages as object)
+        if link = invalid then return
+        item = Poke.summary(AsText(link?.species?.name), AsText(link?.species?.url))
+        item.depth = depth
+        item.detail = Poke.evolutionDetail(link?.evolution_details?[0])
+        if item.id > 0 and item.id <= Poke.MAX_ID then stages.Push(item)
+        for each child in AsList(link?.evolves_to)
+            Poke.collectStages(child, depth + 1, stages)
+        end for
+    end sub
+
+    function evolutionDetail(detail as dynamic) as string
+        if detail = invalid then return ""
+        level = detail.min_level
+        if GetInterface(level, "ifInt") <> invalid then return `Lv. ${level}`
+        item = AsText(detail?.item?.name)
+        if item <> "" then return Poke.title(item)
+        if GetInterface(detail.min_happiness, "ifInt") <> invalid then return "Friendship"
+        trigger = AsText(detail?.trigger?.name)
+        if trigger <> "" then return Poke.title(trigger)
+        return ""
+    end function
+
+    function shapeType(json as object) as object
+        if json = invalid then return invalid
+        items = []
+        for each slot in AsList(json.pokemon)
+            item = Poke.summary(AsText(slot?.pokemon?.name), AsText(slot?.pokemon?.url))
+            if item.id > 0 and item.id <= Poke.MAX_ID then items.Push(item)
+        end for
+        return { name: AsText(json.name), title: Poke.title(AsText(json.name)), items: items }
+    end function
+
+end namespace
+
+' Null-safe readers for parsed JSON. A missing key reads as invalid, and a field the
+' API sometimes sends as null must never reach a node field typed string or integer.
+function AsText(value as dynamic) as string
+    if GetInterface(value, "ifString") <> invalid then return value
+    return ""
+end function
+
+function AsWhole(value as dynamic) as integer
+    if GetInterface(value, "ifInt") <> invalid then return value
+    if GetInterface(value, "ifFloat") <> invalid or GetInterface(value, "ifDouble") <> invalid then return Int(value)
+    return 0
+end function
+
+function AsList(value as dynamic) as object
+    if GetInterface(value, "ifArray") <> invalid then return value
+    return []
+end function

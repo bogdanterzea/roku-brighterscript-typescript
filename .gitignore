@@ -1,0 +1,21 @@
+node_modules/
+build/
+dist-dev/
+dist-build/
+coverage/
+out/
+
+# rk writes these next to every imported XML component
+*.xml.d.ts
+
+# Local device config and AI-context breadcrumb written by rk
+.roku/
+roku-dev-config.json
+.env
+.env.*
+!.env.example
+
+.DS_Store
+
+# Roku SDK AI skills, regenerated with `pnpm rk update-ai-context --yes`
+.agents/

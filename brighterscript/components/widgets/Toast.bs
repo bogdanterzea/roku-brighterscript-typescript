@@ -1,0 +1,34 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.card = m.top.findNode("card")
+    m.background = m.top.findNode("background")
+    m.text = m.top.findNode("text")
+    m.text.font = Theme.font(28)
+    Ui.round(m.background, 38)
+    m.showAnim = m.top.findNode("showAnim")
+    m.hideAnim = m.top.findNode("hideAnim")
+    m.holdTimer = m.top.findNode("holdTimer")
+    m.holdTimer.observeField("fire", "hide")
+end sub
+
+sub onMessage()
+    message = m.top.message
+    if message = "" then return
+    m.text.text = message
+    width = m.text.boundingRect().width + 96
+    if width < 360 then width = 360
+    m.background.width = width
+    m.text.width = width
+    x = 960 - width / 2
+    m.top.findNode("showMove").keyValue = [[x, 1100], [x, 960]]
+    m.top.findNode("hideMove").keyValue = [[x, 960], [x, 1100]]
+    m.hideAnim.control = "stop"
+    m.showAnim.control = "start"
+    m.holdTimer.control = "stop"
+    m.holdTimer.control = "start"
+end sub
+
+sub hide()
+    m.hideAnim.control = "start"
+end sub

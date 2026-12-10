@@ -1,0 +1,160 @@
+import "pkg:/source/shared/Poke.bs"
+
+' A single long-lived Task that serves every BrighterScript request in the app.
+' Callers hand it an ApiTicket; it runs up to MAX_PARALLEL transfers at once, joins a
+' ticket to a transfer already in flight for the same URL, keeps an LRU cache of
+' shaped results, and writes the ticket's `response` exactly once.
+const MAX_PARALLEL = 6
+const CACHE_LIMIT = 150
+const TIMEOUT_MS = 15000
+
+sub init()
+    m.top.functionName = "serve"
+end sub
+
+sub serve()
+    m.port = CreateObject("roMessagePort")
+    m.top.observeField("request", m.port)
+    m.cache = {}
+    m.cacheOrder = []
+    m.jobs = {}
+    m.queue = []
+    m.counters = { requests: 0, network: 0, cacheHits: 0, joined: 0, failures: 0, chars: 0 }
+
+    while true
+        msg = wait(250, m.port)
+        msgType = type(msg)
+        if msgType = "roSGNodeEvent"
+            ticket = msg.getData()
+            if ticket <> invalid then accept(ticket)
+        else if msgType = "roUrlEvent"
+            finish(msg)
+        end if
+        expireSlowJobs()
+    end while
+end sub
+
+sub accept(ticket as object)
+    m.counters.requests++
+    request = ticket.getFields()
+    key = request.shape + "|" + request.url
+    cached = m.cache[key]
+    if cached <> invalid
+        m.counters.cacheHits++
+        touch(key)
+        ticket.response = { ok: true, status: 200, data: cached, networkMs: 0, parseMs: 0, chars: 0, fromCache: true }
+        return
+    end if
+    for each jobId in m.jobs
+        job = m.jobs[jobId]
+        if job.key = key
+            m.counters.joined++
+            job.tickets.Push(ticket)
+            return
+        end if
+    end for
+    if m.jobs.Count() >= MAX_PARALLEL
+        m.queue.Push({ ticket: ticket, url: request.url, shape: request.shape, key: key })
+        return
+    end if
+    start({ ticket: ticket, url: request.url, shape: request.shape, key: key })
+end sub
+
+sub start(pending as object)
+    transfer = CreateObject("roUrlTransfer")
+    transfer.SetUrl(pending.url)
+    transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    transfer.EnableEncodings(true)
+    transfer.RetainBodyOnError(true)
+    transfer.AddHeader("Accept", "application/json")
+    transfer.SetMessagePort(m.port)
+    clock = CreateObject("roTimespan")
+    if not transfer.AsyncGetToString()
+        respond([pending.ticket], { ok: false, status: 0, error: "Could not start the request" })
+        return
+    end if
+    m.counters.network++
+    m.jobs[transfer.GetIdentity().ToStr()] = {
+        transfer: transfer, tickets: [pending.ticket], key: pending.key, shape: pending.shape, clock: clock
+    }
+end sub
+
+sub finish(msg as object)
+    if msg.GetInt() <> 1 then return
+    jobId = msg.GetSourceIdentity().ToStr()
+    job = m.jobs[jobId]
+    if job = invalid then return
+    m.jobs.Delete(jobId)
+
+    status = msg.GetResponseCode()
+    body = msg.GetString()
+    response = { ok: false, status: status, networkMs: job.clock.TotalMilliseconds(), parseMs: 0, chars: Len(body), fromCache: false }
+    m.counters.chars += Len(body)
+    if status >= 200 and status < 300
+        parseClock = CreateObject("roTimespan")
+        parsed = ParseJson(body)
+        if parsed = invalid
+            response.error = "The response was not JSON"
+        else
+            shaped = Poke.shape(job.shape, parsed)
+            response.parseMs = parseClock.TotalMilliseconds()
+            if shaped = invalid
+                response.error = "The response had an unexpected shape"
+            else
+                response.ok = true
+                response.data = shaped
+                remember(job.key, shaped)
+            end if
+        end if
+    else if status > 0
+        response.error = `HTTP ${status}`
+    else
+        response.error = msg.GetFailureReason()
+    end if
+    respond(job.tickets, response)
+    startQueued()
+end sub
+
+sub expireSlowJobs()
+    for each jobId in m.jobs.Keys()
+        job = m.jobs[jobId]
+        if job.clock.TotalMilliseconds() > TIMEOUT_MS
+            job.transfer.AsyncCancel()
+            m.jobs.Delete(jobId)
+            respond(job.tickets, { ok: false, status: 0, error: "The request timed out", networkMs: TIMEOUT_MS, fromCache: false })
+        end if
+    end for
+    startQueued()
+end sub
+
+sub startQueued()
+    while m.queue.Count() > 0 and m.jobs.Count() < MAX_PARALLEL
+        start(m.queue.Shift())
+    end while
+end sub
+
+sub respond(tickets as object, response as object)
+    if not response.ok then m.counters.failures++
+    for each ticket in tickets
+        ticket.response = response
+    end for
+    m.top.stats = m.counters
+end sub
+
+sub remember(key as string, value as object)
+    if m.cache.Count() >= CACHE_LIMIT and m.cacheOrder.Count() > 0
+        m.cache.Delete(m.cacheOrder.Shift())
+    end if
+    m.cache[key] = value
+    m.cacheOrder.Push(key)
+end sub
+
+sub touch(key as string)
+    for i = 0 to m.cacheOrder.Count() - 1
+        if m.cacheOrder[i] = key
+            m.cacheOrder.Delete(i)
+            exit for
+        end if
+    end for
+    m.cacheOrder.Push(key)
+end sub

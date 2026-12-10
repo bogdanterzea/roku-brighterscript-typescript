@@ -1,0 +1,34 @@
+import "pkg:/source/shared/Theme.bs"
+
+namespace Ui
+
+    ' Rounded corners and borders come from the Effect node (Roku OS 16, OpenGL devices).
+    ' Elsewhere the node simply keeps square corners.
+    function round(node as object, radius as float, borderWidth = 0 as float, borderColor = "0x00000000" as string) as object
+        ' bsc does not know the Roku OS 16 Effect node yet.
+        ' bs:disable-next-line: 1128
+        effect = CreateObject("roSGNode", "Effect")
+        if effect = invalid then return node
+        effect.borderRadius = radius
+        if borderWidth > 0
+            effect.borderWidth = borderWidth
+            effect.borderColor = borderColor
+        end if
+        node.effect = effect
+        return node
+    end function
+
+    function label(text as string, size as integer, color as string, bold = false as boolean) as object
+        node = CreateObject("roSGNode", "Label")
+        node.font = Theme.font(size, bold)
+        node.color = color
+        node.text = text
+        return node
+    end function
+
+    function formatMs(ms as integer) as string
+        if ms < 1000 then return `${ms} ms`
+        return `${Int(ms / 100) / 10.0} s`
+    end function
+
+end namespace

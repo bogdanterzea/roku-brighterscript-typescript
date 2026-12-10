@@ -1,0 +1,10 @@
+{
+    "rootDir": "brighterscript",
+    "files": ["manifest", "source/**/*", "components/**/*", "images/**/*"],
+    "stagingDir": "build/pkg",
+    "retainStagingDir": true,
+    "createPackage": false,
+    "autoImportComponentScript": true,
+    "sourceMap": false,
+    "plugins": ["@rokucommunity/bslint"]
+}

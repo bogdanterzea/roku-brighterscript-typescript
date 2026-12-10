@@ -1,0 +1,21 @@
+' Render-thread side of the API worker (components/api/PokeApiWorker.bs).
+namespace Api
+
+    ' `callback` names a sub in the calling component. It receives the roSGNodeEvent whose
+    ' getData() is the response { ok, status, data, error, networkMs, parseMs, chars, fromCache }
+    ' and whose getRoSGNode() is the ticket, so `ticket.context` carries anything the caller attached.
+    function request(url as string, shape as string, callback as string, context = invalid as dynamic) as object
+        ticket = CreateObject("roSGNode", "ApiTicket")
+        ticket.url = url
+        ticket.shape = shape
+        if context <> invalid then ticket.addFields({ context: context })
+        ticket.observeFieldScoped("response", callback)
+        m.global.api.request = ticket
+        return ticket
+    end function
+
+    sub cancel(ticket as dynamic)
+        if ticket <> invalid then ticket.unobserveFieldScoped("response")
+    end sub
+
+end namespace

@@ -1,0 +1,92 @@
+' The home screen's catalogue. Each feature is built twice — once per language — and
+' `bs` / `ts` name the component that implements it. A component that does not exist
+' yet makes the host show a toast instead of opening a screen.
+namespace Routes
+
+    function features() as object
+        return [
+            {
+                id: "grid", title: "Pokédex grid", caption: "1,025 Pokémon, paged as you scroll",
+                bs: "BsGridScreen", ts: "TsGridScreen",
+                bsTech: "MarkupGrid, ContentNode paging, Task worker",
+                tsTech: "FlexGrid, fetch + signals, cell pooling"
+            },
+            {
+                id: "browse", title: "Browse rails", caption: "Hero banner and one row per type",
+                bs: "BsBrowseScreen", ts: "TsBrowseScreen",
+                bsTech: "RowList, Timer-driven hero, lazy rows",
+                tsTech: "FlexGrid rows, createResource-style loaders, Tween hero"
+            },
+            {
+                id: "detail", title: "Pokémon details", caption: "Stats, evolutions, cry, favorite",
+                bs: "BsDetailScreen", ts: "TsDetailScreen", params: { id: 25 },
+                bsTech: "Animations, Audio node, parallel requests",
+                tsTech: "Promise.all, Tween, Audio component"
+            },
+            {
+                id: "search", title: "Search", caption: "On-screen keyboard, live results",
+                bs: "BsSearchScreen", ts: "TsSearchScreen",
+                bsTech: "MiniKeyboard, Timer debounce, cached index",
+                tsTech: "DynamicMiniKeyboard, debounced signal, memo filter"
+            },
+            {
+                id: "favorites", title: "Favorites", caption: "Registry, shared by both languages",
+                bs: "BsFavoritesScreen", ts: "TsFavoritesScreen",
+                bsTech: "roRegistrySection, PosterGrid, empty state",
+                tsTech: "getRegistry(), FlexGrid, empty state"
+            },
+            {
+                id: "dialogs", title: "Dialogs", caption: "Message, keyboard, PIN, progress, custom",
+                bs: "BsDialogsScreen", ts: "TsDialogsScreen",
+                bsTech: "StandardMessage/Keyboard/PinPad/ProgressDialog, scene.dialog",
+                tsTech: "StandardDialog family, ModalBoundary overlay"
+            },
+            {
+                id: "lists", title: "Lists & settings", caption: "LabelList, CheckList, RadioButtonList",
+                bs: "BsListsScreen", ts: "TsListsScreen",
+                bsTech: "LabelList, CheckList, RadioButtonList, registry",
+                tsTech: "FocusBoundary lists, the same native lists from TypeScript"
+            },
+            {
+                id: "player", title: "Video player", caption: "Custom controls, resume, trick play",
+                bs: "BsPlayerScreen", ts: "TsPlayerScreen",
+                bsTech: "Video node, custom overlay, resume from registry",
+                tsTech: "Video component, VideoContentNode, signals"
+            },
+            {
+                id: "motion", title: "Motion", caption: "Animations, interpolators, tweens",
+                bs: "BsMotionScreen", ts: "TsMotionScreen",
+                bsTech: "Animation + Float/Vector2D/ColorFieldInterpolator",
+                tsTech: "Tween component, reactive animation state"
+            },
+            {
+                id: "bench", title: "Benchmarks", caption: "Same workload, measured on this device",
+                bs: "BsBenchScreen", ts: "TsBenchScreen",
+                bsTech: "roTimespan, CreateObject loops, ParseJson",
+                tsTech: "performance.now(), JSX node creation, JSON.parse"
+            },
+            {
+                id: "about", title: "Device & app", caption: "Device info, memory, launch arguments",
+                bs: "BsAboutScreen", ts: "TsAboutScreen",
+                bsTech: "roDeviceInfo, roAppInfo, roAppMemoryMonitor",
+                tsTech: "getDeviceInfo(), getAppInfo(), useAppMemoryMonitor"
+            }
+        ]
+    end function
+
+    function hybrids() as object
+        return [
+            {
+                id: "battle", title: "Battle arena", caption: "A BrighterScript and a TypeScript fighter in one scene",
+                component: "HybridBattleScreen",
+                tech: "BrighterScript host observes a TypeScript anchor node and the other way round"
+            },
+            {
+                id: "mixedGrid", title: "Mixed grid", caption: "A TypeScript screen whose cells are BrighterScript",
+                component: "TsMixedGridScreen",
+                tech: "TypeScript drives a native MarkupGrid whose item component is BrighterScript XML"
+            }
+        ]
+    end function
+
+end namespace

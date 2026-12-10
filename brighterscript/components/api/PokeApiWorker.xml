@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PokeApiWorker" extends="Task">
+    <interface>
+        <field id="request" type="node" />
+        <field id="stats" type="assocarray" />
+    </interface>
+</component>

@@ -1,0 +1,59 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.body = m.top.findNode("body")
+    m.background = m.top.findNode("background")
+    m.dot = m.top.findNode("dot")
+    m.label = m.top.findNode("label")
+    m.label.font = Theme.font(28, true)
+    m.scaleTween = m.top.findNode("scaleTween")
+    m.focusAnim = m.top.findNode("focusAnim")
+    Ui.round(m.dot, 6)
+    layout()
+end sub
+
+sub layout()
+    width = m.top.buttonWidth
+    height = m.top.buttonHeight
+    m.background.width = width
+    m.background.height = height
+    Ui.round(m.background, height / 2)
+    m.dot.translation = [28, (height - 12) / 2]
+    m.label.translation = [56, 0]
+    m.label.width = width - 76
+    m.label.height = height
+    m.body.scaleRotateCenter = [width / 2, height / 2]
+    paint()
+end sub
+
+sub onText()
+    m.label.text = m.top.text
+end sub
+
+sub onFocused()
+    if m.top.focused
+        m.scaleTween.keyValue = [m.body.scale, [1.06, 1.06]]
+    else
+        m.scaleTween.keyValue = [m.body.scale, [1.0, 1.0]]
+    end if
+    m.focusAnim.control = "start"
+    paint()
+end sub
+
+sub paint()
+    accent = m.top.accent
+    if not m.top.enabled
+        m.background.color = "0xFFFFFF0D"
+        m.label.color = m.colors.textFaint
+        m.dot.color = m.colors.textFaint
+    else if m.top.focused
+        m.background.color = accent
+        m.label.color = "0xFFFFFFFF"
+        m.dot.color = "0xFFFFFFFF"
+    else
+        m.background.color = "0xFFFFFF14"
+        m.label.color = m.colors.text
+        m.dot.color = accent
+    end if
+end sub

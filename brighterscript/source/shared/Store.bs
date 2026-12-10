@@ -1,0 +1,85 @@
+import "pkg:/source/shared/Poke.bs"
+
+' Registry storage shared with the TypeScript half (src/lib/store.ts). Both read and
+' write the same section and the same JSON shapes, so a favorite saved on a
+' TypeScript screen shows up on a BrighterScript one and the other way round.
+namespace Store
+
+    const SECTION = "pokelab"
+
+    function section() as object
+        return CreateObject("roRegistrySection", Store.SECTION)
+    end function
+
+    function readJson(key as string, fallback as dynamic) as dynamic
+        registry = Store.section()
+        if not registry.Exists(key) then return fallback
+        parsed = ParseJson(registry.Read(key))
+        if parsed = invalid then return fallback
+        return parsed
+    end function
+
+    sub writeJson(key as string, value as dynamic)
+        registry = Store.section()
+        registry.Write(key, FormatJson(value))
+        registry.Flush()
+    end sub
+
+    ' Favorites are [{ id, name }], newest first.
+    function favorites() as object
+        saved = Store.readJson("favorites", [])
+        if GetInterface(saved, "ifArray") = invalid then return []
+        return saved
+    end function
+
+    function isFavorite(id as integer) as boolean
+        for each entry in Store.favorites()
+            if AsWhole(entry?.id) = id then return true
+        end for
+        return false
+    end function
+
+    ' Returns the new state: true when the Pokémon is now a favorite.
+    function toggleFavorite(id as integer, name as string) as boolean
+        kept = []
+        removed = false
+        for each entry in Store.favorites()
+            if AsWhole(entry?.id) = id
+                removed = true
+            else
+                kept.Push(entry)
+            end if
+        end for
+        if not removed then kept.Unshift({ id: id, name: name })
+        Store.writeJson("favorites", kept)
+        return not removed
+    end function
+
+    function settings() as object
+        defaults = { artwork: "official", sort: "number", autoplayHero: true, showPerf: true, types: [] }
+        saved = Store.readJson("settings", {})
+        if GetInterface(saved, "ifAssociativeArray") <> invalid then defaults.Append(saved)
+        return defaults
+    end function
+
+    sub saveSettings(settings as object)
+        Store.writeJson("settings", settings)
+    end sub
+
+    function resumePosition(key as string) as integer
+        registry = Store.section()
+        if not registry.Exists("resume:" + key) then return 0
+        return registry.Read("resume:" + key).ToInt()
+    end function
+
+    sub saveResumePosition(key as string, seconds as integer)
+        registry = Store.section()
+        if seconds <= 0
+            registry.Delete("resume:" + key)
+        else
+            registry.Write("resume:" + key, seconds.ToStr())
+        end if
+        registry.Flush()
+    end sub
+
+end namespace

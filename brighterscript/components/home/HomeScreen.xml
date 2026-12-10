@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="HomeScreen" extends="LabScreen">
+    <children>
+        <Group id="logo" translation="[80, 52]">
+            <Rectangle id="logoShell" width="84" height="84" color="0xE3350DFF" />
+            <Rectangle width="84" height="10" translation="[0, 37]" color="0x0E1124FF" />
+            <Rectangle id="logoButton" width="30" height="30" translation="[27, 27]" color="0xF4F5FBFF" />
+        </Group>
+        <Label id="title" translation="[196, 46]" text="Pokédex Lab" />
+        <Label id="subtitle" translation="[198, 112]" text="BrighterScript and TypeScript screens in one Roku channel, fed by PokeAPI" />
+        <Group id="deviceChip" translation="[1840, 64]">
+            <Rectangle id="deviceChipBackground" height="56" color="0xFFFFFF14" />
+            <Label id="deviceChipText" height="56" vertAlign="center" />
+        </Group>
+
+        <Group id="rowsClip" translation="[80, 196]" clippingRect="[0, 0, 1130, 844]">
+            <Group id="rowsTrack" />
+        </Group>
+
+        <Group id="infoPanel" translation="[1250, 196]">
+            <Rectangle id="infoBackground" width="590" height="820" color="0x1A1F3DFF" />
+            <Label id="infoEyebrow" translation="[44, 44]" width="502" />
+            <Label id="infoTitle" translation="[44, 84]" width="502" wrap="true" />
+            <Label id="infoCaption" translation="[44, 148]" width="502" wrap="true" />
+            <Rectangle translation="[44, 250]" width="502" height="2" color="0xFFFFFF1A" />
+            <LayoutGroup id="infoTech" translation="[44, 286]" itemSpacings="[10, 34, 10]">
+                <Label id="infoBsLabel" text="BRIGHTERSCRIPT" />
+                <Label id="infoBsText" width="502" wrap="true" />
+                <Label id="infoTsLabel" text="TYPESCRIPT" />
+                <Label id="infoTsText" width="502" wrap="true" />
+            </LayoutGroup>
+            <Label id="infoHint" translation="[44, 748]" width="502" text="OK opens the screen  ·  Back leaves the app" />
+        </Group>
+
+        <Animation id="scrollAnim" duration="0.2" easeFunction="outCubic">
+            <Vector2DFieldInterpolator id="scrollTween" key="[0, 1]" fieldToInterp="rowsTrack.translation" />
+        </Animation>
+    </children>
+</component>

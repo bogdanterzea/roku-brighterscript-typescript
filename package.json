@@ -1,0 +1,41 @@
+{
+    "name": "roku-brighterscript-typescript",
+    "version": "0.1.0",
+    "private": true,
+    "description": "A Roku lab channel where BrighterScript screens and TypeScript (RSG 2.0 SDK) screens live in one app, fed by PokeAPI.",
+    "type": "module",
+    "scripts": {
+        "build:bs": "bsc --project bsconfig.json",
+        "build": "pnpm build:bs && rk build",
+        "dev": "pnpm build:bs && rk dev",
+        "dev:release": "pnpm build:bs && rk dev --release",
+        "check": "pnpm build:bs && rk gen-types && tsc --noEmit && pnpm lint",
+        "lint": "bslint --project bsconfig.json && eslint --no-error-on-unmatched-pattern \"src/**/*.{ts,tsx}\"",
+        "test": "jest",
+        "clean": "rm -rf build dist-dev dist-build coverage"
+    },
+    "dependencies": {
+        "@roku-sdk/components": "^2.20.0",
+        "@roku-sdk/interfaces": "^2.20.0",
+        "@roku-sdk/navigation": "^2.20.0",
+        "@roku-sdk/rsg-ts": "^2.20.0",
+        "@roku-sdk/runtime": "^2.20.0",
+        "@roku-sdk/solid": "^2.20.0",
+        "@roku-sdk/tooling": "^2.20.0"
+    },
+    "devDependencies": {
+        "@roku-sdk/dev-tools": "^2.20.0",
+        "@roku-sdk/testing-library": "^2.20.0",
+        "@rokucommunity/bslint": "^0.8.47",
+        "@types/jest": "^30.0.0",
+        "brighterscript": "^0.73.8",
+        "eslint": "^9.39.2",
+        "jest": "^30.4.1",
+        "typescript": "^5.9.3"
+    },
+    "engines": {
+        "node": ">=24.0.0"
+    },
+    "packageManager": "pnpm@11.21.0",
+    "prettier": "@roku-sdk/dev-tools/linter-config/.prettierrc.json"
+}

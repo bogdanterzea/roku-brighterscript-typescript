@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The contract every BrighterScript screen shares with the host. TypeScript screens
+     declare the same fields in src/lib/screen.ts. -->
+<component name="LabScreen" extends="Group">
+    <interface>
+        <field id="params" type="assocarray" />
+        <field id="navigate" type="assocarray" alwaysNotify="true" />
+        <field id="closeRequested" type="boolean" alwaysNotify="true" />
+        <field id="toast" type="string" alwaysNotify="true" />
+        <field id="isActive" type="boolean" onChange="lab_onActiveChanged" />
+    </interface>
+</component>

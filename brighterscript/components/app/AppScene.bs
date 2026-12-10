@@ -1,0 +1,148 @@
+import "pkg:/source/shared/Theme.bs"
+import "pkg:/source/shared/Poke.bs"
+
+' The host. It owns the screen stack and the Back key for every screen, BrighterScript or
+' TypeScript alike: a screen asks to open another through its `navigate` field and to
+' close through `closeRequested`, and any Back it does not consume bubbles up to here.
+sub init()
+    m.top.backgroundColor = Theme.colors().background
+    m.screens = m.top.findNode("screens")
+    m.toast = m.top.findNode("toast")
+    m.stack = []
+
+    worker = CreateObject("roSGNode", "PokeApiWorker")
+    m.global.addFields({ api: worker, favoritesVersion: 0 })
+    worker.control = "run"
+
+    push("HomeScreen", {})
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "back"
+        pop()
+        return true
+    end if
+    return false
+end function
+
+sub push(component as string, params as object)
+    screen = CreateObject("roSGNode", component)
+    if screen = invalid
+        m.toast.message = `${component} is not built yet`
+        return
+    end if
+    screen.id = component
+    if params <> invalid and screen.hasField("params") then screen.params = params
+    screen.observeFieldScoped("navigate", "onScreenNavigate")
+    screen.observeFieldScoped("closeRequested", "onScreenClose")
+    if screen.hasField("toast") then screen.observeFieldScoped("toast", "onScreenToast")
+
+    previous = currentScreen()
+    m.screens.appendChild(screen)
+    m.stack.Push(screen)
+    if previous <> invalid
+        setActive(previous, false)
+        previous.visible = false
+    end if
+    setActive(screen, true)
+    screen.setFocus(true)
+end sub
+
+sub pop()
+    if m.stack.Count() <= 1
+        confirmExit()
+        return
+    end if
+    screen = m.stack.Pop()
+    setActive(screen, false)
+    screen.unobserveFieldScoped("navigate")
+    screen.unobserveFieldScoped("closeRequested")
+    if screen.hasField("toast") then screen.unobserveFieldScoped("toast")
+    m.screens.removeChild(screen)
+
+    top = currentScreen()
+    top.visible = true
+    setActive(top, true)
+    top.setFocus(true)
+end sub
+
+sub popToHome()
+    while m.stack.Count() > 1
+        pop()
+    end while
+end sub
+
+function currentScreen() as object
+    if m.stack.Count() = 0 then return invalid
+    return m.stack[m.stack.Count() - 1]
+end function
+
+' TypeScript screens extend FocusBoundaryBase and stop routing keys while `focusActive`
+' is false, so a covered screen cannot react to the remote.
+sub setActive(screen as object, active as boolean)
+    if screen.hasField("isActive") then screen.isActive = active
+    if screen.hasField("focusActive") then screen.focusActive = active
+end sub
+
+sub onScreenNavigate(event as object)
+    request = event.getData()
+    if request = invalid or AsText(request.component) = "" then return
+    push(request.component, request.params)
+end sub
+
+sub onScreenClose(event as object)
+    if event.getRoSGNode().isSameNode(currentScreen()) then pop()
+end sub
+
+sub onScreenToast(event as object)
+    m.toast.message = event.getData()
+end sub
+
+sub confirmExit()
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Leave Pokédex Lab?"
+    dialog.message = ["Your favorites and settings stay saved on this Roku."]
+    dialog.buttons = ["Stay", "Exit"]
+    dialog.observeFieldScoped("buttonSelected", "onExitChoice")
+    dialog.observeFieldScoped("wasClosed", "onExitDialogClosed")
+    m.top.dialog = dialog
+end sub
+
+sub onExitChoice(event as object)
+    if event.getData() = 1
+        m.top.exitRequested = true
+    else
+        m.top.dialog.close = true
+    end if
+end sub
+
+sub onExitDialogClosed()
+    top = currentScreen()
+    if top <> invalid then top.setFocus(true)
+end sub
+
+' Deep links: contentId is a National Pokédex number; lang=ts opens the TypeScript screen.
+' Sideload test: curl -d '' "http://<roku>:8060/launch/dev?contentId=25&mediaType=special&lang=ts"
+sub onLaunchArgs()
+    openDeepLink(m.top.launchArgs)
+end sub
+
+sub onInputArgs()
+    openDeepLink(m.top.inputArgs)
+end sub
+
+sub openDeepLink(args as dynamic)
+    if args = invalid then return
+    contentId = AsText(args.contentId)
+    if contentId = "" then return
+    id = contentId.ToInt()
+    if id < 1 or id > Poke.maxId()
+        m.toast.message = `No Pokémon with number ${contentId}`
+        return
+    end if
+    component = "BsDetailScreen"
+    if AsText(args.lang) = "ts" then component = "TsDetailScreen"
+    popToHome()
+    push(component, { id: id, source: "deeplink" })
+end sub

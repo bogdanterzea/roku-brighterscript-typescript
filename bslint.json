@@ -1,0 +1,18 @@
+{
+    "rules": {
+        "inline-if": "off",
+        "block-if": "off",
+        "condition": "off",
+        "named-function-style": "off",
+        "anon-function-style": "off",
+        "aa-comma-style": "off",
+        "eol-last": "off",
+        "color-format": "off",
+        "unsafe-path-loop": "warn",
+        "unsafe-iterators": "warn",
+        "unreachable-code": "info",
+        "case-sensitivity": "warn",
+        "unused-variable": "warn",
+        "consistent-return": "error"
+    }
+}

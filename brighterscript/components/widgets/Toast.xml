@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="Toast" extends="Group">
+    <interface>
+        <field id="message" type="string" alwaysNotify="true" onChange="onMessage" />
+    </interface>
+    <children>
+        <Group id="card" translation="[960, 1100]" opacity="0">
+            <Rectangle id="background" height="76" color="0x262C55F2" />
+            <Label id="text" height="76" vertAlign="center" horizAlign="center" color="0xF4F5FBFF" />
+        </Group>
+        <Animation id="showAnim" duration="0.28" easeFunction="outCubic">
+            <Vector2DFieldInterpolator id="showMove" key="[0, 1]" fieldToInterp="card.translation" />
+            <FloatFieldInterpolator key="[0, 1]" keyValue="[0, 1]" fieldToInterp="card.opacity" />
+        </Animation>
+        <Animation id="hideAnim" duration="0.22" easeFunction="inCubic">
+            <Vector2DFieldInterpolator id="hideMove" key="[0, 1]" fieldToInterp="card.translation" />
+            <FloatFieldInterpolator key="[0, 1]" keyValue="[1, 0]" fieldToInterp="card.opacity" />
+        </Animation>
+        <Timer id="holdTimer" duration="2.6" />
+    </children>
+</component>
