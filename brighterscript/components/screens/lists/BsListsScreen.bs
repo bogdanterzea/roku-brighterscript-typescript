@@ -1,0 +1,251 @@
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Store.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const PREVIEW_ID = 25
+const SELECTED_MARK = "  ✓"
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    m.sortOptions = [
+        { key: "number", label: "Number" },
+        { key: "name-asc", label: "Name A–Z" },
+        { key: "name-desc", label: "Name Z–A" }
+    ]
+    m.artworkOptions = [
+        { key: "official", label: "Official artwork" },
+        { key: "home", label: "HOME render" },
+        { key: "sprite", label: "Pixel sprite" }
+    ]
+    m.typeNames = ["normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"]
+
+    readClock = CreateObject("roTimespan")
+    m.settings = Store.settings()
+    m.header.metrics = "Read from registry in " + formatMicroseconds(readClock.TotalMicroseconds())
+
+    m.columns = [
+        { panel: m.top.findNode("sortPanel"), title: m.top.findNode("sortTitle"), list: m.top.findNode("sortList") },
+        { panel: m.top.findNode("typePanel"), title: m.top.findNode("typeTitle"), list: m.top.findNode("typeList") },
+        { panel: m.top.findNode("artworkPanel"), title: m.top.findNode("artworkTitle"), list: m.top.findNode("artworkList") }
+    ]
+    for each column in m.columns
+        styleList(column.list)
+    end for
+    stylePreview()
+    fillSortList()
+    fillTypeList()
+    fillArtworkList()
+    showPreview()
+    m.column = 0
+    focusColumn(0)
+end sub
+
+sub styleList(list as object)
+    list.color = m.colors.text
+    list.focusedColor = m.colors.textOnFocus
+    list.font = Theme.font(28)
+    list.focusedFont = Theme.font(28, true)
+    list.focusBitmapBlendColor = m.colors.pokeYellow
+    list.focusFootprintBlendColor = "0xFFFFFF33"
+end sub
+
+sub stylePreview()
+    panel = m.top.findNode("previewPanel")
+    panel.color = m.colors.surface
+    Ui.round(panel, 28)
+    artBackground = m.top.findNode("previewArtBackground")
+    artBackground.color = m.colors.surfaceRaised
+    Ui.round(artBackground, 24)
+    title = m.top.findNode("previewTitle")
+    title.font = Theme.font(22, true)
+    title.color = m.colors.pokeYellow
+    number = m.top.findNode("previewNumber")
+    number.font = Theme.font(26, true)
+    number.color = m.colors.pokeYellow
+    name = m.top.findNode("previewName")
+    name.font = Theme.font(48, true)
+    name.color = m.colors.text
+    m.top.findNode("previewTypes").types = ["electric"]
+    for each id in ["artworkCaption", "sortCaption", "typesCaption"]
+        caption = m.top.findNode(id)
+        caption.font = Theme.font(20, true)
+        caption.color = m.colors.textFaint
+    end for
+    for each id in ["artworkValue", "sortValue", "typesValue"]
+        value = m.top.findNode(id)
+        value.font = Theme.font(28)
+        value.color = m.colors.text
+    end for
+    hint = m.top.findNode("hint")
+    hint.font = Theme.font(24)
+    hint.color = m.colors.textMuted
+end sub
+
+function listContent(titles as object) as object
+    content = CreateObject("roSGNode", "ContentNode")
+    for each title in titles
+        item = content.createChild("ContentNode")
+        item.title = title
+    end for
+    return content
+end function
+
+' A LabelList has no selected state of its own, so the chosen sort carries a check mark.
+sub fillSortList()
+    titles = []
+    for each option in m.sortOptions
+        if option.key = m.settings.sort then titles.Push(option.label + SELECTED_MARK) else titles.Push(option.label)
+    end for
+    list = m.columns[0].list
+    if list.content = invalid
+        list.content = listContent(titles)
+        list.observeField("itemSelected", "onSortSelected")
+        return
+    end if
+    for i = 0 to titles.Count() - 1
+        list.content.getChild(i).title = titles[i]
+    end for
+end sub
+
+sub fillTypeList()
+    titles = []
+    for each typeName in m.typeNames
+        titles.Push(Poke.title(typeName))
+    end for
+    list = m.columns[1].list
+    list.content = listContent(titles)
+    list.checkedState = checkedTypes()
+    list.observeField("itemSelected", "onTypeSelected")
+end sub
+
+sub fillArtworkList()
+    titles = []
+    for each option in m.artworkOptions
+        titles.Push(option.label)
+    end for
+    list = m.columns[2].list
+    list.content = listContent(titles)
+    list.checkedItem = artworkIndex()
+    list.observeField("itemSelected", "onArtworkSelected")
+end sub
+
+function checkedTypes() as object
+    chosen = {}
+    for each typeName in AsList(m.settings.types)
+        chosen[AsText(typeName)] = true
+    end for
+    states = []
+    for each typeName in m.typeNames
+        states.Push(chosen[typeName] = true)
+    end for
+    return states
+end function
+
+function artworkIndex() as integer
+    for i = 0 to m.artworkOptions.Count() - 1
+        if m.artworkOptions[i].key = m.settings.artwork then return i
+    end for
+    return 0
+end function
+
+function sortLabel() as string
+    for each option in m.sortOptions
+        if option.key = m.settings.sort then return option.label
+    end for
+    return m.sortOptions[0].label
+end function
+
+function typesSummary() as string
+    names = []
+    for each typeName in AsList(m.settings.types)
+        names.Push(Poke.title(AsText(typeName)))
+    end for
+    if names.Count() = 0 then return "None picked yet"
+    if names.Count() <= 2 then return names.Join(", ")
+    return `${names[0]}, ${names[1]} +${names.Count() - 2} more`
+end function
+
+sub showPreview()
+    option = m.artworkOptions[artworkIndex()]
+    art = m.top.findNode("previewArt")
+    if option.key = "home"
+        art.uri = Poke.homeArtworkUrl(PREVIEW_ID)
+    else if option.key = "sprite"
+        art.uri = Poke.spriteUrl(PREVIEW_ID)
+    else
+        art.uri = Poke.artworkUrl(PREVIEW_ID)
+    end if
+    m.top.findNode("artworkValue").text = option.label
+    m.top.findNode("sortValue").text = sortLabel()
+    m.top.findNode("typesValue").text = typesSummary()
+end sub
+
+sub onSortSelected(event as object)
+    m.settings.sort = m.sortOptions[event.getData()].key
+    fillSortList()
+    showPreview()
+    save()
+end sub
+
+sub onTypeSelected(event as object)
+    toggled = m.typeNames[event.getData()]
+    states = checkedTypes()
+    chosen = []
+    for i = 0 to m.typeNames.Count() - 1
+        checked = states[i]
+        if m.typeNames[i] = toggled then checked = not checked
+        if checked then chosen.Push(m.typeNames[i])
+    end for
+    m.settings.types = chosen
+    m.columns[1].list.checkedState = checkedTypes()
+    showPreview()
+    save()
+end sub
+
+sub onArtworkSelected(event as object)
+    m.settings.artwork = m.artworkOptions[event.getData()].key
+    m.columns[2].list.checkedItem = artworkIndex()
+    showPreview()
+    save()
+end sub
+
+sub save()
+    saveClock = CreateObject("roTimespan")
+    Store.saveSettings(m.settings)
+    m.header.metrics = "Saved to registry in " + formatMicroseconds(saveClock.TotalMicroseconds())
+end sub
+
+function formatMicroseconds(microseconds as dynamic) as string
+    return `${Int(microseconds / 1000)}.${Int((microseconds mod 1000) / 100)} ms`
+end function
+
+sub focusColumn(index as integer)
+    m.column = index
+    for i = 0 to m.columns.Count() - 1
+        column = m.columns[i]
+        column.panel.color = m.colors.surface
+        if i = index
+            Ui.round(column.panel, 28, 3, m.colors.pokeYellow)
+            column.title.color = m.colors.pokeYellow
+        else
+            Ui.round(column.panel, 28)
+            column.title.color = m.colors.textMuted
+        end if
+        column.title.font = Theme.font(22, true)
+    end for
+    focusOn(m.columns[index].list)
+end sub
+
+' The lists consume Up, Down and OK themselves; whatever they leave bubbles up to here.
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "left" and m.column > 0
+        focusColumn(m.column - 1)
+        return true
+    else if key = "right" and m.column < m.columns.Count() - 1
+        focusColumn(m.column + 1)
+        return true
+    end if
+    return key = "left" or key = "right" or key = "up" or key = "down"
+end function
