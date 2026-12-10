@@ -40,6 +40,10 @@ namespace Poke
         return `${Poke.SPRITES}/other/official-artwork/shiny/${id}.png`
     end function
 
+    function homeArtworkUrl(id as integer) as string
+        return `${Poke.SPRITES}/other/home/${id}.png`
+    end function
+
     function spriteUrl(id as integer) as string
         return `${Poke.SPRITES}/${id}.png`
     end function

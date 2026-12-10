@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsListsScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" lang="bs" title="Lists &amp; settings" subtitle="LabelList, CheckList, RadioButtonList with real focus  ·  roRegistrySection shared with TypeScript" />
+        <Group id="sortColumn" translation="[96, 214]">
+            <Rectangle id="sortPanel" width="400" height="800" />
+            <Label id="sortTitle" translation="[28, 28]" text="SORT POKÉDEX BY" />
+            <LabelList id="sortList" translation="[20, 76]" itemSize="[360, 64]" vertFocusAnimationStyle="floatingFocus" itemSpacing="[0, 4]" numRows="3" />
+        </Group>
+        <Group id="typeColumn" translation="[520, 214]">
+            <Rectangle id="typePanel" width="400" height="800" />
+            <Label id="typeTitle" translation="[28, 28]" text="FAVORITE TYPES" />
+            <CheckList id="typeList" translation="[20, 76]" itemSize="[360, 64]" vertFocusAnimationStyle="floatingFocus" itemSpacing="[0, 4]" numRows="10" checkOnSelect="false" />
+        </Group>
+        <Group id="artworkColumn" translation="[944, 214]">
+            <Rectangle id="artworkPanel" width="400" height="800" />
+            <Label id="artworkTitle" translation="[28, 28]" text="ARTWORK STYLE" />
+            <RadioButtonList id="artworkList" translation="[20, 76]" itemSize="[360, 64]" vertFocusAnimationStyle="floatingFocus" itemSpacing="[0, 4]" numRows="3" checkOnSelect="false" />
+        </Group>
+        <Group id="preview" translation="[1368, 214]">
+            <Rectangle id="previewPanel" width="456" height="800" />
+            <Label id="previewTitle" translation="[28, 28]" text="PREVIEW" />
+            <Rectangle id="previewArtBackground" translation="[28, 72]" width="400" height="320" />
+            <Poster id="previewArt" translation="[88, 92]" width="280" height="280" loadWidth="280" loadHeight="280" loadDisplayMode="scaleToFit" failedBitmapUri="pkg:/images/placeholder.png" />
+            <Label id="previewNumber" translation="[28, 416]" text="#025" />
+            <Label id="previewName" translation="[28, 448]" text="Pikachu" />
+            <TypeChips id="previewTypes" translation="[28, 514]" />
+            <Label id="artworkCaption" translation="[28, 580]" text="ARTWORK" />
+            <Label id="artworkValue" translation="[28, 606]" width="400" />
+            <Label id="sortCaption" translation="[28, 654]" text="SORT" />
+            <Label id="sortValue" translation="[28, 680]" width="400" />
+            <Label id="typesCaption" translation="[28, 728]" text="FAVORITE TYPES" />
+            <Label id="typesValue" translation="[28, 754]" width="400" />
+        </Group>
+        <Label id="hint" translation="[96, 1030]" text="Left and Right move between the columns  ·  OK changes a setting  ·  the BrighterScript and TypeScript screens share these settings" />
+    </children>
+</component>

@@ -1,0 +1,479 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const PIKACHU = 25
+const PROGRESS_COUNT = 10
+const HISTORY_ROWS = 3
+const CORRECT_PIN = "1234"
+const TOAST_TEXT = "Pikachu used Thunderbolt! It's super effective."
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    m.overlay = m.top.findNode("overlay")
+    m.overlay.observeField("choice", "onOverlayChoice")
+    m.kinds = dialogKinds()
+    m.starters = [
+        { id: 1, name: "Bulbasaur", type: "Grass" },
+        { id: 4, name: "Charmander", type: "Fire" },
+        { id: 7, name: "Squirtle", type: "Water" }
+    ]
+    m.focusIndex = 0
+    m.dialog = invalid
+    m.activeKind = invalid
+    m.settled = true
+    m.nativeCount = 0
+    m.history = []
+    m.lastResult = invalid
+    m.progress = invalid
+    m.progressRun = 0
+    styleResultPanel()
+    buildMenu()
+    showResult({ title: "Nothing yet", outcome: "Open a dialog on the left. What you choose, and how long the dialog stayed open, shows up here.", detail: "", artId: 0 })
+    showHistory()
+    paintFocus(true)
+    focusOn(m.top)
+end sub
+
+function dialogKinds() as object
+    return [
+        {
+            id: "message", label: "Message", artId: PIKACHU, backOutcome: "You pressed Back.",
+            about: "A native message dialog with a title, a paragraph and one OK button. Back closes it too."
+        },
+        {
+            id: "confirm", label: "Confirm", artId: PIKACHU, backOutcome: "You backed out. Pikachu stays on your team.",
+            about: "Two buttons and a decision. The result tells a button press apart from Back."
+        },
+        {
+            id: "keyboard", label: "Keyboard", artId: PIKACHU, backOutcome: "You backed out. No nickname saved.",
+            about: "A native keyboard dialog. What you typed is read back when you press Save."
+        },
+        {
+            id: "pin", label: "PIN pad", artId: 0, backOutcome: "You backed out. The door stays locked.",
+            about: "A four-digit PIN pad. 1234 opens the door; anything else shows Wrong PIN and lets you try again."
+        },
+        {
+            id: "progress", label: "Progress", artId: 0, backOutcome: "You backed out while the requests were still running.",
+            about: "A progress dialog that stays up while 10 Pokémon load in parallel, then closes itself."
+        },
+        {
+            id: "starter", label: "Choose your starter", artId: 0, backOutcome: "You backed out. No starter chosen.",
+            about: "A dialog composed from parts: a title, three action cards in an item group, a side card with artwork, and two buttons."
+        },
+        {
+            id: "overlay", label: "Custom overlay", artId: 113, backOutcome: "You pressed Back. The overlay closed and the key went no further.",
+            about: "Not a native dialog: a scrim, a rounded panel and two buttons drawn by the screen. It holds focus until you choose or press Back."
+        },
+        {
+            id: "toast", label: "Toast", artId: PIKACHU, backOutcome: "",
+            about: "A short message drawn by the host scene, not by this screen. There is nothing to dismiss."
+        }
+    ]
+end function
+
+sub styleResultPanel()
+    background = m.top.findNode("resultBackground")
+    background.color = m.colors.surface
+    Ui.round(background, 28)
+    halo = m.top.findNode("artHalo")
+    halo.color = "0xFFFFFF14"
+    Ui.round(halo, 144)
+    for each id in ["menuTitle", "resultEyebrow", "aboutEyebrow", "historyEyebrow"]
+        eyebrow = m.top.findNode(id)
+        eyebrow.font = Theme.font(22, true)
+        eyebrow.color = m.colors.pokeYellow
+    end for
+    title = m.top.findNode("resultTitle")
+    title.font = Theme.font(44, true)
+    title.color = m.colors.text
+    for each id in ["resultOutcome", "aboutText"]
+        body = m.top.findNode(id)
+        body.font = Theme.font(28)
+        body.color = m.colors.text
+    end for
+    detail = m.top.findNode("resultDetail")
+    detail.font = Theme.font(24)
+    detail.color = m.colors.textMuted
+    m.top.findNode("aboutDivider").color = m.colors.stroke
+    m.top.findNode("historyDivider").color = m.colors.stroke
+end sub
+
+sub buildMenu()
+    menu = m.top.findNode("menu")
+    m.buttons = []
+    y = 0
+    for each kind in m.kinds
+        button = menu.createChild("LabButton")
+        button.translation = [0, y]
+        button.buttonWidth = 520
+        button.accent = m.colors.brighterscript
+        button.text = kind.label
+        m.buttons.Push(button)
+        y += 84
+    end for
+end sub
+
+' The opener stays unfocused while a dialog is up, the way a FocusBoundary goes inactive.
+sub paintFocus(visible as boolean)
+    for i = 0 to m.buttons.Count() - 1
+        m.buttons[i].focused = visible and i = m.focusIndex
+    end for
+    m.top.findNode("aboutText").text = m.kinds[m.focusIndex].about
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "down" and m.focusIndex < m.buttons.Count() - 1
+        m.focusIndex += 1
+        paintFocus(true)
+    else if key = "up" and m.focusIndex > 0
+        m.focusIndex -= 1
+        paintFocus(true)
+    else if key = "OK"
+        openKind(m.kinds[m.focusIndex])
+    else
+        return key = "up" or key = "down" or key = "left" or key = "right"
+    end if
+    return true
+end function
+
+sub openKind(kind as object)
+    m.activeKind = kind
+    m.pressClock = CreateObject("roTimespan")
+    if kind.id = "toast"
+        showToast(TOAST_TEXT)
+        record({ title: kind.label, outcome: "The host scene showed: " + TOAST_TEXT, detail: "Drawn by the host, not this screen  ·  no focus taken", artId: kind.artId })
+        return
+    end if
+    m.settled = false
+    m.openClock = CreateObject("roTimespan")
+    if kind.id = "overlay"
+        paintFocus(false)
+        m.overlay.callFunc("show")
+        focusOn(m.overlay)
+        return
+    end if
+    if kind.id = "message"
+        dialog = buildMessageDialog()
+    else if kind.id = "confirm"
+        dialog = buildConfirmDialog()
+    else if kind.id = "keyboard"
+        dialog = buildKeyboardDialog()
+    else if kind.id = "pin"
+        dialog = buildPinDialog()
+    else if kind.id = "progress"
+        dialog = buildProgressDialog()
+    else
+        dialog = buildStarterDialog()
+    end if
+    presentDialog(dialog)
+    if kind.id = "progress" then startProgress()
+end sub
+
+function buildMessageDialog() as object
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "A wild Pikachu appeared!"
+    dialog.message = ["Pikachu stores electricity in the pouches on its cheeks. When it is angry, it lets it all out at once."]
+    dialog.buttons = ["OK"]
+    dialog.observeFieldScoped("buttonSelected", "onMessageButton")
+    return dialog
+end function
+
+function buildConfirmDialog() as object
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Release Pikachu?"
+    dialog.message = ["Pikachu will go back to the wild. This cannot be undone."]
+    dialog.buttons = ["Keep", "Release"]
+    dialog.observeFieldScoped("buttonSelected", "onConfirmButton")
+    return dialog
+end function
+
+function buildKeyboardDialog() as object
+    dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
+    dialog.title = "Nickname your Pokémon"
+    dialog.message = ["What should Pikachu be called?"]
+    dialog.buttons = ["Save", "Cancel"]
+    dialog.observeFieldScoped("buttonSelected", "onKeyboardButton")
+    return dialog
+end function
+
+function buildPinDialog() as object
+    m.pinAttempts = 0
+    dialog = CreateObject("roSGNode", "StandardPinPadDialog")
+    dialog.title = "Pokémon Center PIN"
+    dialog.message = ["Enter the four-digit PIN. (It is 1234.)"]
+    dialog.buttons = ["OK", "Cancel"]
+    dialog.observeFieldScoped("buttonSelected", "onPinButton")
+    return dialog
+end function
+
+function buildProgressDialog() as object
+    dialog = CreateObject("roSGNode", "StandardProgressDialog")
+    dialog.title = "Filling your Pokédex"
+    dialog.message = `Catching ${PROGRESS_COUNT} Pokémon…`
+    return dialog
+end function
+
+function buildStarterDialog() as object
+    titleArea = CreateObject("roSGNode", "StdDlgTitleArea")
+    titleArea.primaryTitle = "Choose your starter"
+
+    intro = CreateObject("roSGNode", "StdDlgTextItem")
+    intro.text = "Professor Oak has three Pokémon. Which one comes with you?"
+    m.starterGroup = CreateObject("roSGNode", "StdDlgItemGroup")
+    for i = 0 to m.starters.Count() - 1
+        starter = m.starters[i]
+        ' A StdDlgTextItem inside an action card draws nothing on Roku OS 16; a SimpleLabel does.
+        cardText = CreateObject("roSGNode", "SimpleLabel")
+        cardText.fontUri = "font:SystemFontFile"
+        cardText.fontSize = 30
+        cardText.color = m.colors.text
+        cardText.text = `${starter.name}  ·  ${starter.type}`
+        card = CreateObject("roSGNode", "StdDlgActionCardItem")
+        card.iconType = "radiobutton"
+        card.iconStatus = i = 0
+        card.appendChild(cardText)
+        m.starterGroup.appendChild(card)
+    end for
+    m.starterGroup.selectedIndex = 0
+    m.starterGroup.observeFieldScoped("selectedIndex", "onStarterPicked")
+    content = CreateObject("roSGNode", "StdDlgContentArea")
+    content.appendChildren([intro, m.starterGroup])
+
+    m.starterArt = CreateObject("roSGNode", "Poster")
+    m.starterArt.translation = [20, 20]
+    m.starterArt.width = 280
+    m.starterArt.height = 280
+    m.starterArt.loadWidth = 280
+    m.starterArt.loadHeight = 280
+    m.starterArt.loadDisplayMode = "scaleToFit"
+    m.starterArt.uri = Poke.artworkUrl(m.starters[0].id)
+    sideCard = CreateObject("roSGNode", "StdDlgSideCardArea")
+    sideCard.width = 320
+    sideCard.appendChild(m.starterArt)
+
+    buttonArea = CreateObject("roSGNode", "StdDlgButtonArea")
+    for each text in ["Cancel", "Choose"]
+        button = CreateObject("roSGNode", "StdDlgButton")
+        button.text = text
+        buttonArea.appendChild(button)
+    end for
+
+    dialog = CreateObject("roSGNode", "StandardDialog")
+    dialog.appendChildren([titleArea, content, sideCard, buttonArea])
+    dialog.observeFieldScoped("buttonSelected", "onStarterButton")
+    return dialog
+end function
+
+function dialogPalette() as object
+    palette = CreateObject("roSGNode", "RSGPalette")
+    palette.colors = {
+        "DialogBackgroundColor": m.colors.surface,
+        "DialogTextColor": m.colors.text,
+        "DialogItemColor": m.colors.text,
+        "DialogSecondaryTextColor": m.colors.textMuted,
+        "DialogSecondaryItemColor": m.colors.textMuted,
+        "DialogFocusColor": m.colors.pokeYellow,
+        "DialogFocusItemColor": m.colors.textOnFocus,
+        "DialogFootprintColor": "0xFFFFFF1F",
+        "DialogInputFieldColor": m.colors.surfaceRaised
+    }
+    return palette
+end function
+
+sub presentDialog(dialog as object)
+    dialog.palette = dialogPalette()
+    dialog.observeFieldScoped("wasClosed", "onDialogClosed")
+    m.dialog = dialog
+    paintFocus(false)
+    m.top.getScene().dialog = dialog
+    m.nativeCount += 1
+    m.header.metrics = `${m.activeKind.label} on screen in ${Ui.formatMs(m.pressClock.TotalMilliseconds())}  ·  native dialog #${m.nativeCount}`
+end sub
+
+sub closeDialog()
+    if m.dialog <> invalid then m.dialog.close = true
+end sub
+
+' Fires for every close. A button handler has already settled the result by then, so only
+' a dialog dismissed with Back is recorded here.
+sub onDialogClosed()
+    settle(m.activeKind.backOutcome, "closed with Back", m.activeKind.artId)
+    cancelProgress()
+    if m.dialog <> invalid
+        m.dialog.unobserveFieldScoped("wasClosed")
+        m.dialog.unobserveFieldScoped("buttonSelected")
+    end if
+    m.dialog = invalid
+    paintFocus(true)
+    focusOn(m.top)
+end sub
+
+sub settle(outcome as string, how as string, artId as integer)
+    if m.settled then return
+    m.settled = true
+    record({ title: m.activeKind.label, outcome: outcome, detail: `Open for ${Ui.formatMs(m.openClock.TotalMilliseconds())}  ·  ${how}`, artId: artId })
+end sub
+
+sub record(result as object)
+    if m.lastResult <> invalid
+        m.history.Unshift(`${m.lastResult.title}: ${m.lastResult.outcome}`)
+        if m.history.Count() > HISTORY_ROWS then m.history.Pop()
+    end if
+    m.lastResult = result
+    showResult(result)
+    showHistory()
+end sub
+
+sub showResult(result as object)
+    m.top.findNode("resultTitle").text = result.title
+    m.top.findNode("resultOutcome").text = result.outcome
+    m.top.findNode("resultDetail").text = result.detail
+    art = m.top.findNode("resultArt")
+    if result.artId > 0
+        art.uri = Poke.artworkUrl(result.artId)
+        art.opacity = 1
+    else
+        art.uri = "pkg:/images/pokeball.png"
+        art.opacity = 0.35
+    end if
+end sub
+
+sub showHistory()
+    rows = m.top.findNode("historyRows")
+    rows.removeChildrenIndex(rows.getChildCount(), 0)
+    if m.history.Count() = 0
+        rows.appendChild(Ui.label("Earlier results appear here.", 24, m.colors.textFaint))
+        return
+    end if
+    y = 0
+    for each line in m.history
+        row = Ui.label(line, 24, m.colors.textMuted)
+        row.width = 1032
+        row.translation = [0, y]
+        rows.appendChild(row)
+        y += 40
+    end for
+end sub
+
+sub onMessageButton()
+    settle("You pressed OK.", "closed with a button", PIKACHU)
+    closeDialog()
+end sub
+
+sub onConfirmButton(event as object)
+    if event.getData() = 0
+        settle("You chose Keep. Pikachu stays on your team.", "closed with a button", PIKACHU)
+    else
+        settle("You chose Release. Bye bye, Pikachu!", "closed with a button", PIKACHU)
+    end if
+    closeDialog()
+end sub
+
+sub onKeyboardButton(event as object)
+    if event.getData() = 0
+        nickname = m.dialog.text.Trim()
+        if nickname = ""
+            settle("No nickname entered. Pikachu keeps its name.", "closed with a button", PIKACHU)
+        else
+            settle(`Pikachu is now called "${nickname}".`, "closed with a button", PIKACHU)
+        end if
+    else
+        settle("Cancelled. No nickname saved.", "closed with a button", PIKACHU)
+    end if
+    closeDialog()
+end sub
+
+sub onPinButton(event as object)
+    if event.getData() <> 0
+        settle("Cancelled. The door stays locked.", "closed with a button", 0)
+        closeDialog()
+        return
+    end if
+    m.pinAttempts += 1
+    if m.dialog.pin = CORRECT_PIN
+        settle(`PIN accepted on attempt ${m.pinAttempts}. The door opens.`, "closed with a button", 0)
+        closeDialog()
+    else
+        m.dialog.message = [`Wrong PIN (attempt ${m.pinAttempts}). Try again.`]
+        m.dialog.pin = ""
+    end if
+end sub
+
+sub startProgress()
+    m.progressRun += 1
+    first = Rnd(Poke.maxId() - PROGRESS_COUNT + 1)
+    m.progress = { run: m.progressRun, first: first, pending: PROGRESS_COUNT, caught: [], failed: 0, tickets: [], clock: CreateObject("roTimespan") }
+    for id = first to first + PROGRESS_COUNT - 1
+        m.progress.tickets.Push(Api.request(Poke.pokemonUrl(id), "pokemon", "onProgressPokemon", { run: m.progressRun }))
+    end for
+end sub
+
+sub cancelProgress()
+    if m.progress = invalid then return
+    for each ticket in m.progress.tickets
+        Api.cancel(ticket)
+    end for
+    m.progress = invalid
+end sub
+
+sub onProgressPokemon(event as object)
+    progress = m.progress
+    if progress = invalid or AsWhole(event.getRoSGNode().context?.run) <> progress.run then return
+    response = event.getData()
+    if response.ok then progress.caught.Push(response.data.id) else progress.failed += 1
+    progress.pending -= 1
+    if progress.pending > 0 then return
+    elapsed = Ui.formatMs(progress.clock.TotalMilliseconds())
+    caught = progress.caught.Count()
+    if progress.failed = 0
+        outcome = `Caught ${caught} Pokémon, ${Poke.numberLabel(progress.first)} to ${Poke.numberLabel(progress.first + PROGRESS_COUNT - 1)}, in ${elapsed}.`
+    else
+        outcome = `Caught ${caught} of ${PROGRESS_COUNT} Pokémon in ${elapsed}. ${progress.failed} did not load.`
+    end if
+    lowestId = 0
+    for each id in progress.caught
+        if lowestId = 0 or id < lowestId then lowestId = id
+    end for
+    m.progress = invalid
+    m.header.metrics = `${PROGRESS_COUNT} requests in parallel  ·  done in ${elapsed}`
+    settle(outcome, "closed itself when the last request finished", lowestId)
+    closeDialog()
+end sub
+
+sub onStarterPicked()
+    m.starterArt.uri = Poke.artworkUrl(selectedStarter().id)
+end sub
+
+function selectedStarter() as object
+    index = m.starterGroup.selectedIndex
+    if index < 0 or index >= m.starters.Count() then index = 0
+    return m.starters[index]
+end function
+
+sub onStarterButton(event as object)
+    if event.getData() = 1
+        starter = selectedStarter()
+        settle(`You chose ${starter.name}! A great first partner.`, "closed with a button", starter.id)
+    else
+        settle("Cancelled. No starter chosen.", "closed with a button", 0)
+    end if
+    closeDialog()
+end sub
+
+sub onOverlayChoice(event as object)
+    choice = event.getData()
+    if choice = "heal"
+        settle("You chose Heal them. Your team is back to full health.", "closed with a button", m.activeKind.artId)
+    else if choice = "decline"
+        settle("You chose No thanks. Come back any time.", "closed with a button", m.activeKind.artId)
+    else
+        settle(m.activeKind.backOutcome, "closed with Back", m.activeKind.artId)
+    end if
+    ' setFocus(true) on the screen is a no-op while its own child holds focus.
+    m.overlay.setFocus(false)
+    paintFocus(true)
+    focusOn(m.top)
+end sub

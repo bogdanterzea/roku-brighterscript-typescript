@@ -66,8 +66,10 @@ namespace Store
         return defaults
     end function
 
-    sub saveSettings(settings as object)
-        Store.writeJson("settings", settings)
+    ' Not `settings`: bsc rewrites a parameter named like a sibling namespace function into
+    ' a reference to that function, and FormatJson then fails on an roFunction.
+    sub saveSettings(values as object)
+        Store.writeJson("settings", values)
     end sub
 
     function resumePosition(key as string) as integer

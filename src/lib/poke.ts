@@ -84,6 +84,7 @@ export const urls = {
     type: (typeName: string) => `${API}/type/${typeName}`,
     artwork: (id: number) => `${SPRITES}/other/official-artwork/${id}.png`,
     shinyArtwork: (id: number) => `${SPRITES}/other/official-artwork/shiny/${id}.png`,
+    homeArtwork: (id: number) => `${SPRITES}/other/home/${id}.png`,
     sprite: (id: number) => `${SPRITES}/${id}.png`
 };
 
