@@ -11,120 +11,22 @@ import { createEffect, createSignal, For, Show } from "@roku-sdk/solid";
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
-import { roundedEffect } from "../../lib/effects";
 import { clock, formatMs } from "../../lib/format";
 import { useAlive, useHost } from "../../lib/lifecycle";
 import { numberLabel, pokeApi, POKEDEX_SIZE, urls } from "../../lib/poke";
 import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { colors } from "../../lib/theme";
+import { type DialogKind, INITIAL_RESULT, type KindId, KINDS, PIKACHU, type Result, STARTERS } from "./dialog-kinds";
+import { healId, PokemonCenterOverlay } from "./pokemon-center-overlay";
+import { ResultPanel } from "./result-panel";
 
-const PIKACHU = 25;
 const PROGRESS_COUNT = 10;
 const HISTORY_ROWS = 3;
 const CORRECT_PIN = "1234";
 const PIN_PROMPT = ["Enter the four-digit PIN. (It is 1234.)"];
 const TOAST_TEXT = "Pikachu used Thunderbolt! It's super effective.";
 
-type KindId = "message" | "confirm" | "keyboard" | "pin" | "progress" | "starter" | "overlay" | "toast";
-
-interface DialogKind {
-    id: KindId;
-    label: string;
-    artId: number;
-    backOutcome: string;
-    about: string;
-    focusId: object;
-}
-
-interface Result {
-    title: string;
-    outcome: string;
-    detail: string;
-    artId: number;
-}
-
-const KINDS: DialogKind[] = [
-    {
-        id: "message",
-        label: "Message",
-        artId: PIKACHU,
-        backOutcome: "You pressed Back.",
-        about: "A native message dialog with a title, a paragraph and one OK button. Back closes it too.",
-        focusId: {}
-    },
-    {
-        id: "confirm",
-        label: "Confirm",
-        artId: PIKACHU,
-        backOutcome: "You backed out. Pikachu stays on your team.",
-        about: "Two buttons and a decision. The result tells a button press apart from Back.",
-        focusId: {}
-    },
-    {
-        id: "keyboard",
-        label: "Keyboard",
-        artId: PIKACHU,
-        backOutcome: "You backed out. No nickname saved.",
-        about: "A native keyboard dialog. What you typed is read back when you press Save.",
-        focusId: {}
-    },
-    {
-        id: "pin",
-        label: "PIN pad",
-        artId: 0,
-        backOutcome: "You backed out. The door stays locked.",
-        about: "A four-digit PIN pad. 1234 opens the door; anything else shows Wrong PIN and lets you try again.",
-        focusId: {}
-    },
-    {
-        id: "progress",
-        label: "Progress",
-        artId: 0,
-        backOutcome: "You backed out while the requests were still running.",
-        about: "A progress dialog that stays up while 10 Pokémon load in parallel, then closes itself.",
-        focusId: {}
-    },
-    {
-        id: "starter",
-        label: "Choose your starter",
-        artId: 0,
-        backOutcome: "You backed out. No starter chosen.",
-        about: "A dialog composed from parts: a title, three action cards in an item group, a side card with artwork, and two buttons.",
-        focusId: {}
-    },
-    {
-        id: "overlay",
-        label: "Custom overlay",
-        artId: 113,
-        backOutcome: "You pressed Back. The overlay closed and the key went no further.",
-        about: "Not a native dialog: a scrim, a rounded panel and two buttons drawn by the screen. It holds focus until you choose or press Back.",
-        focusId: {}
-    },
-    {
-        id: "toast",
-        label: "Toast",
-        artId: PIKACHU,
-        backOutcome: "",
-        about: "A short message drawn by the host scene, not by this screen. There is nothing to dismiss.",
-        focusId: {}
-    }
-];
-
-const STARTERS = [
-    { id: 1, name: "Bulbasaur", type: "Grass" },
-    { id: 4, name: "Charmander", type: "Fire" },
-    { id: 7, name: "Squirtle", type: "Water" }
-];
-
-const INITIAL_RESULT: Result = {
-    title: "Nothing yet",
-    outcome: "Open a dialog on the left. What you choose, and how long the dialog stayed open, shows up here.",
-    detail: "",
-    artId: 0
-};
-
 const menuRegion: object = {};
-const healId: object = {};
 
 const dialogPalette = () => (
     <rsgPalette
@@ -151,99 +53,6 @@ function MenuFocusWatcher(props: { onFocus: (kind: DialogKind) => void }) {
         if (kind !== undefined) props.onFocus(kind);
     });
     return null;
-}
-
-function ResultPanel(props: { result: Result; about: string; history: string[] }) {
-    const panel = roundedEffect(28);
-    const halo = roundedEffect(144);
-    return (
-        <group translation={[696, 214]}>
-            <rectangle width={1128} height={790} color={colors.surface} effect={panel} />
-            <Text text="RESULT" size={22} bold color={colors.pokeYellow} translation={[48, 40]} />
-            <Text text={props.result.title} size={44} bold width={700} translation={[48, 80]} />
-            <Text text={props.result.outcome} size={28} width={700} wrap maxLines={3} translation={[48, 150]} />
-            <Text text={props.result.detail} size={24} color={colors.textMuted} width={700} translation={[48, 280]} />
-            <rectangle translation={[792, 40]} width={288} height={288} color={colors.chip} effect={halo} />
-            <poster
-                translation={[806, 54]}
-                width={260}
-                height={260}
-                loadWidth={260}
-                loadHeight={260}
-                loadDisplayMode="scaleToFit"
-                failedBitmapUri="pkg:/images/placeholder.png"
-                opacity={props.result.artId > 0 ? 1 : 0.35}
-                uri={props.result.artId > 0 ? urls.artwork(props.result.artId) : "pkg:/images/pokeball.png"}
-            />
-            <rectangle translation={[48, 368]} width={1032} height={2} color={colors.stroke} />
-            <Text text="ABOUT THIS DIALOG" size={22} bold color={colors.pokeYellow} translation={[48, 400]} />
-            <Text text={props.about} size={28} width={1032} wrap maxLines={3} translation={[48, 440]} />
-            <rectangle translation={[48, 578]} width={1032} height={2} color={colors.stroke} />
-            <Text text="EARLIER" size={22} bold color={colors.pokeYellow} translation={[48, 610]} />
-            <Show
-                when={props.history.length > 0}
-                fallback={
-                    <Text
-                        text="Earlier results appear here."
-                        size={24}
-                        color={colors.textFaint}
-                        translation={[48, 650]}
-                    />
-                }
-            >
-                <For each={props.history}>
-                    {(line, index) => (
-                        <Text
-                            text={line}
-                            size={24}
-                            color={colors.textMuted}
-                            width={1032}
-                            translation={[48, 650 + index() * 40]}
-                        />
-                    )}
-                </For>
-            </Show>
-        </group>
-    );
-}
-
-function CenterOverlay(props: { onChoice: (choice: "heal" | "decline") => void }) {
-    const rounded = roundedEffect(32);
-    return (
-        <group translation={[460, 310]}>
-            <rectangle width={1000} height={460} color={colors.surfaceRaised} effect={rounded} />
-            <poster translation={[56, 56]} width={88} height={88} uri="pkg:/images/pokeball.png" />
-            <Text text="Welcome to the Pokémon Center" size={40} bold width={776} translation={[176, 60]} />
-            <Text
-                text="Shall we heal your Pokémon? It only takes a moment."
-                size={28}
-                width={776}
-                wrap
-                maxLines={3}
-                translation={[176, 128]}
-            />
-            <Text
-                text="Back closes this overlay without reaching the screen behind it."
-                size={24}
-                color={colors.textMuted}
-                width={776}
-                translation={[176, 236]}
-            />
-            <PillButton
-                focusId={healId}
-                text="Heal them"
-                width={300}
-                translation={[176, 340]}
-                onSelect={() => props.onChoice("heal")}
-            />
-            <PillButton
-                text="No thanks"
-                width={300}
-                translation={[500, 340]}
-                onSelect={() => props.onChoice("decline")}
-            />
-        </group>
-    );
 }
 
 function DialogsContent(props: ScreenProps) {
@@ -433,7 +242,7 @@ function DialogsContent(props: ScreenProps) {
                 dim={colors.scrim}
                 onDismiss={() => finishOverlay("back")}
             >
-                <CenterOverlay onChoice={finishOverlay} />
+                <PokemonCenterOverlay onChoice={finishOverlay} />
             </ModalBoundary>
 
             <Show when={open() === "message"}>

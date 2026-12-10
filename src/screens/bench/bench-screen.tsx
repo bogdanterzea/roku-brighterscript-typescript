@@ -12,14 +12,20 @@ import { errorMessage, pokeApi } from "../../lib/poke";
 import { defineScreen, type ScreenProps } from "../../lib/screen";
 import { readJson, writeJson } from "../../lib/store";
 import { colors } from "../../lib/theme";
+import { ResultCell, type RunState } from "./result-cell";
+import {
+    benchFib,
+    benchJson,
+    type BenchResult,
+    benchSort,
+    benchStrings,
+    freshIds,
+    type Results,
+    resultsOf,
+    withoutFailures
+} from "./workloads";
 
 const NODE_COUNT = 500;
-const JSON_OBJECTS = 2000;
-const JSON_ROUNDS = 5;
-const SORT_NUMBERS = 10000;
-const SORT_STRINGS = 5000;
-const FIB_INPUT = 24;
-const STRING_APPENDS = 20000;
 const FIELD_WRITES = 2000;
 const NETWORK_REQUESTS = 10;
 const ROW_HEIGHT = 80;
@@ -80,148 +86,6 @@ const ALL_KEYS = BENCHMARKS.map(benchmark => benchmark.key);
 const runAllId: object = {};
 const buttonIds: object[] = [runAllId, ...BENCHMARKS.map(() => ({}))];
 const NODE_INDICES = Array.from({ length: NODE_COUNT }, (_, index) => index);
-const NAME_PARTS = ["pika", "chu", "bulba", "saur", "char", "mander", "squir", "tle", "eevee", "snorlax"];
-// Ids nobody has requested since the app started, so neither the cache nor a request already
-// in flight can answer for the network.
-const requestedIds = new Set<number>();
-
-interface BenchResult {
-    ms: number;
-    detail: string;
-    failed?: boolean;
-}
-
-type Results = Record<string, BenchResult | undefined>;
-
-function resultsOf(saved: unknown): Results {
-    const results = (saved as { results?: unknown } | null | undefined)?.results;
-    if (results === null || typeof results !== "object") return {};
-    const parsed: Results = {};
-    for (const [key, value] of Object.entries(results as Record<string, unknown>)) {
-        const entry = value as { ms?: unknown; detail?: unknown } | null;
-        if (typeof entry?.ms === "number")
-            parsed[key] = { ms: entry.ms, detail: typeof entry.detail === "string" ? entry.detail : "" };
-    }
-    return parsed;
-}
-
-// ---- the CPU workloads (BsBenchScreen.bs runs the same ones) ----
-
-function benchJson(): BenchResult {
-    const elapsed = clock();
-    const pokemon = [];
-    for (let i = 0; i < JSON_OBJECTS; i++) {
-        pokemon.push({
-            id: i,
-            name: `pokemon-${i}`,
-            types: ["grass", "poison"],
-            height: i % 20,
-            weight: i * 3,
-            legendary: i % 50 === 0,
-            stats: [
-                { name: "hp", value: i % 255 },
-                { name: "attack", value: (i * 7) % 255 },
-                { name: "defense", value: (i * 11) % 255 },
-                { name: "special-attack", value: (i * 13) % 255 },
-                { name: "special-defense", value: (i * 17) % 255 },
-                { name: "speed", value: (i * 19) % 255 }
-            ]
-        });
-    }
-    let chars = 0;
-    for (let round = 0; round < JSON_ROUNDS; round++) {
-        const text = JSON.stringify(pokemon);
-        const parsed: unknown = JSON.parse(text);
-        if (Array.isArray(parsed)) chars = text.length;
-    }
-    return { ms: elapsed(), detail: `${chars} chars` };
-}
-
-function benchSort(): BenchResult {
-    const numbers = Array.from({ length: SORT_NUMBERS }, () => Math.random());
-    const letters = "abcdefghijklmnopqrstuvwxyz";
-    const words: string[] = [];
-    for (let i = 0; i < SORT_STRINGS; i++) {
-        let word = "";
-        for (let j = 0; j < 8; j++) word += letters.charAt(Math.floor(Math.random() * 26));
-        words.push(word);
-    }
-    const elapsed = clock();
-    numbers.sort((left, right) => left - right);
-    words.sort();
-    return { ms: elapsed(), detail: "" };
-}
-
-function fibonacci(n: number): number {
-    return n < 2 ? n : fibonacci(n - 1) + fibonacci(n - 2);
-}
-
-function benchFib(): BenchResult {
-    const elapsed = clock();
-    const result = fibonacci(FIB_INPUT);
-    return { ms: elapsed(), detail: `= ${result}` };
-}
-
-function benchStrings(): BenchResult {
-    const elapsed = clock();
-    let text = "";
-    for (let i = 0; i < STRING_APPENDS; i++) text += NAME_PARTS[i % 10];
-    return { ms: elapsed(), detail: `${text.length} chars` };
-}
-
-function freshIds(count: number): number[] {
-    if (requestedIds.size > 600) requestedIds.clear();
-    const ids: number[] = [];
-    while (ids.length < count) {
-        const id = 300 + Math.floor(Math.random() * 726);
-        if (!requestedIds.has(id)) {
-            requestedIds.add(id);
-            ids.push(id);
-        }
-    }
-    return ids;
-}
-
-function ResultCell(props: {
-    result: BenchResult | undefined;
-    state: "idle" | "queued" | "running";
-    x: number;
-    y: number;
-    mine: boolean;
-}) {
-    const text = () => {
-        if (props.state === "running") return "Running…";
-        if (props.state === "queued") return "Queued";
-        if (props.result === undefined) return "—";
-        return props.result.failed === true ? "failed" : `${props.result.ms} ms`;
-    };
-    const color = () => {
-        if (props.state === "running") return colors.pokeYellow;
-        if (props.state === "queued") return colors.textFaint;
-        return props.mine ? colors.text : colors.textMuted;
-    };
-    return (
-        <group>
-            <Text
-                text={text()}
-                size={28}
-                bold
-                color={color()}
-                width={180}
-                horizAlign="right"
-                translation={[props.x, props.y + 6]}
-            />
-            <Text
-                text={props.state === "idle" ? (props.result?.detail ?? "") : ""}
-                size={20}
-                color={colors.textFaint}
-                width={180}
-                horizAlign="right"
-                translation={[props.x, props.y + 46]}
-            />
-        </group>
-    );
-}
 
 function BenchContent(props: ScreenProps) {
     const host = useHost(props.outputs);
@@ -308,15 +172,8 @@ function BenchContent(props: ScreenProps) {
     };
 
     // Keys stay lowercase so the BrighterScript screen, whose FormatJson lowercases literal keys,
-    // writes the same JSON this one reads. A failure is shown here but not saved, so the other
-    // screen never reads it as a time.
-    const save = () => {
-        const succeeded: Results = {};
-        for (const [key, result] of Object.entries(results())) {
-            if (result !== undefined && result.failed !== true) succeeded[key] = result;
-        }
-        return writeJson("bench:ts", { results: succeeded, total: total() });
-    };
+    // writes the same JSON this one reads.
+    const save = () => writeJson("bench:ts", { results: withoutFailures(results()), total: total() });
 
     const run = async (keys: string[]) => {
         if (running) {
@@ -371,7 +228,8 @@ function BenchContent(props: ScreenProps) {
     });
 
     const focusedIndex = () => buttonIds.indexOf(focus.focusedId() ?? {});
-    const stateOf = (key: string) => (current() === key ? "running" : queued().includes(key) ? "queued" : "idle");
+    const stateOf = (key: string): RunState =>
+        current() === key ? "running" : queued().includes(key) ? "queued" : "idle";
     const highlight = roundedEffect(16);
     const headings: [string, number, number, "left" | "right"][] = [
         ["BENCHMARK", 0, 600, "left"],
@@ -439,20 +297,8 @@ function BenchContent(props: ScreenProps) {
                                 width={280}
                                 translation={[620, 25]}
                             />
-                            <ResultCell
-                                result={results()[benchmark.key]}
-                                state={stateOf(benchmark.key)}
-                                x={920}
-                                y={0}
-                                mine
-                            />
-                            <ResultCell
-                                result={otherResults()[benchmark.key]}
-                                state="idle"
-                                x={1120}
-                                y={0}
-                                mine={false}
-                            />
+                            <ResultCell result={results()[benchmark.key]} state={stateOf(benchmark.key)} x={920} mine />
+                            <ResultCell result={otherResults()[benchmark.key]} state="idle" x={1120} mine={false} />
                         </group>
                     )}
                 </For>
