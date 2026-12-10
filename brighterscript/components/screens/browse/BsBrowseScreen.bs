@@ -1,0 +1,501 @@
+import "pkg:/source/shared/Api.bs"
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Store.bs"
+import "pkg:/source/shared/Ui.bs"
+
+const RAIL_LIMIT = 20
+const EAGER_RAILS = 3
+' A rail starts loading while it is still two rows below the focused one.
+const RAIL_LOOKAHEAD = 2
+
+sub init()
+    m.colors = Theme.colors()
+    m.featured = [6, 25, 150, 445, 448]
+    m.railTypes = ["fire", "water", "grass", "electric", "psychic", "dragon", "ghost", "fairy"]
+    m.header = m.top.findNode("header")
+    m.page = m.top.findNode("page")
+    m.status = m.top.findNode("status")
+    m.hero = m.top.findNode("hero")
+    m.heroPanel = m.top.findNode("heroPanel")
+    m.heroError = m.top.findNode("heroError")
+    m.heroStatus = m.top.findNode("heroStatus")
+    m.heroDots = m.top.findNode("heroDots")
+    m.heroHint = m.top.findNode("heroHint")
+    m.rowList = m.top.findNode("rails")
+    m.heroFade = m.top.findNode("heroFade")
+    m.heroFadeIn = m.top.findNode("heroFadeIn")
+    m.heroFadeOut = m.top.findNode("heroFadeOut")
+    m.heroTimer = m.top.findNode("heroTimer")
+    m.artTimeout = m.top.findNode("artTimeout")
+
+    styleHero()
+    m.restingFrame = makeEffect(32, 0, "0x00000000")
+    m.focusedFrame = makeEffect(32, 5, m.colors.pokeYellow)
+    m.heroPanel.effect = m.restingFrame
+    m.layers = [createHeroLayer("heroLayerA"), createHeroLayer("heroLayerB")]
+    buildDots()
+    m.rowList.rowLabelFont = Theme.font(22, true)
+    m.rowList.rowLabelColor = m.colors.pokeYellow
+    buildRails()
+
+    m.rowList.observeField("rowItemFocused", "onRailFocused")
+    m.rowList.observeField("rowItemSelected", "onRailSelected")
+    m.status.observeField("retry", "reload")
+    m.heroTimer.observeField("fire", "onHeroTimer")
+    m.artTimeout.observeField("fire", "revealStaged")
+
+    m.autoplay = Store.settings().autoplayHero = true
+    m.screenActive = true
+    m.focusArea = "hero"
+    m.heroGeneration = 0
+    m.heroTarget = 0
+    m.heroIndex = -1
+    m.heroShown = false
+    m.activeLayer = -1
+    m.stagedLayer = -1
+    m.railGeneration = 0
+    m.openedAt = CreateObject("roTimespan")
+    reload()
+end sub
+
+sub styleHero()
+    title = m.top.findNode("heroErrorTitle")
+    title.font = Theme.font(34, true)
+    title.color = m.colors.text
+    detail = m.top.findNode("heroErrorDetail")
+    detail.font = Theme.font(26)
+    detail.color = m.colors.textMuted
+    hint = m.top.findNode("heroErrorHint")
+    hint.font = Theme.font(24, true)
+    hint.color = m.colors.pokeYellow
+    m.heroHint.font = Theme.font(22)
+    m.heroHint.color = m.colors.textFaint
+    m.heroStatus.message = "Finding a featured Pokémon…"
+end sub
+
+function makeEffect(radius as float, borderWidth as float, borderColor as string) as object
+    ' bs:disable-next-line: 1128
+    effect = CreateObject("roSGNode", "Effect")
+    if effect = invalid then return invalid
+    effect.borderRadius = radius
+    effect.borderWidth = borderWidth
+    effect.borderColor = borderColor
+    return effect
+end function
+
+function createHeroLayer(id as string) as object
+    layer = m.top.findNode("heroLayers").createChild("Group")
+    layer.id = id
+    layer.opacity = 0
+    halo = layer.createChild("Rectangle")
+    halo.translation = [1358, 30]
+    halo.width = 300
+    halo.height = 300
+    halo.color = "0xFFFFFF14"
+    Ui.round(halo, 150)
+    art = layer.createChild("Poster")
+    art.translation = [1348, 20]
+    art.width = 320
+    art.height = 320
+    art.loadWidth = 320
+    art.loadHeight = 320
+    art.loadDisplayMode = "scaleToFit"
+    art.failedBitmapUri = "pkg:/images/placeholder.png"
+    art.observeField("loadStatus", "onLayerArt")
+    eyebrow = Ui.label("", 22, m.colors.pokeYellow, true)
+    eyebrow.translation = [60, 28]
+    layer.appendChild(eyebrow)
+    name = Ui.label("", 60, m.colors.text, true)
+    name.translation = [60, 54]
+    layer.appendChild(name)
+    genus = Ui.label("", 30, m.colors.textMuted)
+    genus.translation = [60, 132]
+    layer.appendChild(genus)
+    chips = layer.createChild("TypeChips")
+    chips.translation = [60, 178]
+    flavor = Ui.label("", 28, m.colors.text)
+    flavor.translation = [60, 240]
+    flavor.width = 1180
+    flavor.wrap = true
+    flavor.maxLines = 2
+    layer.appendChild(flavor)
+    return { node: layer, halo: halo, art: art, eyebrow: eyebrow, name: name, genus: genus, chips: chips, flavor: flavor }
+end function
+
+sub buildDots()
+    m.dots = []
+    for i = 0 to m.featured.Count() - 1
+        dot = m.heroDots.createChild("Rectangle")
+        dot.height = 10
+        Ui.round(dot, 5)
+        m.dots.Push(dot)
+    end for
+    paintDots(0)
+end sub
+
+sub paintDots(active as integer)
+    x = 0
+    for i = 0 to m.dots.Count() - 1
+        dot = m.dots[i]
+        dot.translation = [x, 0]
+        if i = active
+            dot.width = 36
+            dot.color = m.colors.pokeYellow
+        else
+            dot.width = 10
+            dot.color = m.colors.textFaint
+        end if
+        x += dot.width + 10
+    end for
+    m.heroHint.translation = [60 + x + 18, 317]
+end sub
+
+sub buildRails()
+    m.railContent = CreateObject("roSGNode", "ContentNode")
+    m.rails = []
+    for each typeName in m.railTypes
+        m.rails.Push({ typeName: typeName, state: "idle", row: m.railContent.createChild("ContentNode") })
+    end for
+    m.rowList.content = m.railContent
+end sub
+
+function railTitle(typeName as string, detail as string) as string
+    return UCase(typeName) + " TYPE  ·  " + detail
+end function
+
+sub showPlaceholders(row as object)
+    placeholders = []
+    for i = 1 to RAIL_LIMIT
+        placeholder = CreateObject("roSGNode", "ContentNode")
+        placeholder.title = "Loading…"
+        placeholders.Push(placeholder)
+    end for
+    row.removeChildrenIndex(row.getChildCount(), 0)
+    row.appendChildren(placeholders)
+end sub
+
+sub reload()
+    m.railGeneration += 1
+    m.loadedRails = 0
+    m.firstRailMs = -1
+    m.lastRail = invalid
+    m.lastError = ""
+    m.openedAt.Mark()
+    m.pageShown = false
+    m.page.visible = false
+    m.heroFailed = false
+    m.header.metrics = ""
+    m.status.state = "loading"
+    m.status.message = "Loading the featured Pokémon and the type rails…"
+    m.status.detail = ""
+    for each rail in m.rails
+        rail.state = "idle"
+        rail.row.title = railTitle(rail.typeName, "LOADING…")
+        showPlaceholders(rail.row)
+    end for
+    requestHero(m.heroTarget)
+    for index = 0 to EAGER_RAILS - 1
+        loadRail(index)
+    end for
+end sub
+
+sub showPage()
+    if m.pageShown then return
+    m.pageShown = true
+    m.status.state = "hidden"
+    m.page.visible = true
+    focusHero()
+end sub
+
+' The first screenful failed outright: the hero and every eagerly loaded rail.
+sub checkInitialFailure()
+    if m.pageShown or not m.heroFailed then return
+    for index = 0 to EAGER_RAILS - 1
+        if m.rails[index].state <> "failed" then return
+    end for
+    m.status.state = "error"
+    m.status.message = "Browse did not load"
+    m.status.detail = m.lastError
+    focusOn(m.status)
+end sub
+
+' ---- hero ----
+
+sub requestHero(index as integer)
+    m.heroGeneration += 1
+    m.heroTarget = index
+    paintDots(index)
+    m.heroPending = { generation: m.heroGeneration, index: index, remaining: 2, pokemon: invalid, species: invalid, error: "" }
+    if not m.heroShown
+        m.heroError.visible = false
+        m.heroStatus.state = "loading"
+    end if
+    id = m.featured[index]
+    context = { generation: m.heroGeneration }
+    Api.request(Poke.pokemonUrl(id), "pokemon", "onHeroPokemon", context)
+    Api.request(Poke.speciesUrl(id), "species", "onHeroSpecies", context)
+end sub
+
+function currentHeroResponse(event as object) as dynamic
+    if AsWhole(event.getRoSGNode().context?.generation) <> m.heroPending.generation then return invalid
+    return event.getData()
+end function
+
+sub onHeroPokemon(event as object)
+    response = currentHeroResponse(event)
+    if response = invalid then return
+    if response.ok then m.heroPending.pokemon = response.data else m.heroPending.error = response.error
+    settleHero()
+end sub
+
+sub onHeroSpecies(event as object)
+    response = currentHeroResponse(event)
+    if response = invalid then return
+    if response.ok then m.heroPending.species = response.data
+    settleHero()
+end sub
+
+sub settleHero()
+    m.heroPending.remaining -= 1
+    if m.heroPending.remaining > 0 then return
+    if m.heroPending.pokemon = invalid
+        heroFailed(m.heroPending.error)
+    else
+        stageHero(m.heroPending)
+    end if
+end sub
+
+sub heroFailed(message as string)
+    m.lastError = message
+    if m.heroShown
+        paintDots(m.heroIndex)
+        m.heroTarget = m.heroIndex
+        showToast("The featured Pokémon did not load: " + message)
+        return
+    end if
+    m.heroFailed = true
+    m.heroStatus.state = "hidden"
+    m.heroError.visible = true
+    m.top.findNode("heroErrorDetail").text = message
+    checkInitialFailure()
+end sub
+
+' The incoming layer is filled while it is still transparent and only fades in once its
+' artwork has decoded, so a crossfade never reveals an empty frame.
+sub stageHero(pending as object)
+    incoming = 0
+    if m.activeLayer = 0 then incoming = 1
+    layer = m.layers[incoming]
+    pokemon = pending.pokemon
+    species = pending.species
+    layer.eyebrow.text = `FEATURED  ·  ${pokemon.number}`
+    layer.name.text = pokemon.title
+    layer.chips.types = pokemon.types
+    if species <> invalid
+        layer.genus.text = species.genus
+        layer.flavor.text = species.flavorText
+    else
+        layer.genus.text = ""
+        layer.flavor.text = ""
+    end if
+    primary = pokemon.types[0]
+    if primary <> invalid then layer.halo.color = Left(Theme.typeColor(primary), 8) + "40"
+    m.stagedLayer = incoming
+    m.stagedIndex = pending.index
+    uri = Poke.artworkUrl(pokemon.id)
+    if layer.art.uri = uri and layer.art.loadStatus = "ready"
+        revealStaged()
+        return
+    end if
+    layer.art.uri = uri
+    m.artTimeout.control = "stop"
+    m.artTimeout.control = "start"
+end sub
+
+sub onLayerArt(event as object)
+    if m.stagedLayer < 0 then return
+    if not event.getRoSGNode().isSameNode(m.layers[m.stagedLayer].art) then return
+    status = event.getData()
+    if status = "ready" or status = "failed" then revealStaged()
+end sub
+
+sub revealStaged()
+    if m.stagedLayer < 0 then return
+    m.artTimeout.control = "stop"
+    outgoing = m.layers[1 - m.stagedLayer].node
+    incoming = m.layers[m.stagedLayer].node
+    m.heroFade.control = "stop"
+    m.heroFadeIn.fieldToInterp = incoming.id + ".opacity"
+    m.heroFadeIn.keyValue = [incoming.opacity, 1.0]
+    m.heroFadeOut.fieldToInterp = outgoing.id + ".opacity"
+    m.heroFadeOut.keyValue = [outgoing.opacity, 0.0]
+    m.heroFade.control = "start"
+    m.activeLayer = m.stagedLayer
+    m.stagedLayer = -1
+    m.heroIndex = m.stagedIndex
+    m.heroShown = true
+    m.heroFailed = false
+    m.heroStatus.state = "hidden"
+    m.heroError.visible = false
+    showPage()
+    restartRotation()
+    prefetchHero((m.heroIndex + 1) mod m.featured.Count())
+end sub
+
+sub prefetchHero(index as integer)
+    id = m.featured[index]
+    Api.request(Poke.pokemonUrl(id), "pokemon", "onPrefetched")
+    Api.request(Poke.speciesUrl(id), "species", "onPrefetched")
+end sub
+
+' The worker caches the shaped result; nothing to do until the hero asks for it.
+sub onPrefetched()
+end sub
+
+sub restartRotation()
+    m.heroTimer.control = "stop"
+    if m.autoplay and m.screenActive and m.heroShown then m.heroTimer.control = "start"
+end sub
+
+sub onHeroTimer()
+    requestHero((m.heroTarget + 1) mod m.featured.Count())
+end sub
+
+sub onActiveChanged(active as boolean)
+    m.screenActive = active
+    restartRotation()
+end sub
+
+sub moveHero(delta as integer)
+    count = m.featured.Count()
+    m.heroTimer.control = "stop"
+    requestHero((m.heroTarget + delta + count) mod count)
+end sub
+
+sub activateHero()
+    if m.heroShown
+        openScreen("BsDetailScreen", { id: m.featured[m.heroIndex] })
+    else if m.heroFailed
+        m.heroFailed = false
+        requestHero(m.heroTarget)
+    end if
+end sub
+
+' The hero group takes real focus, not the screen: setFocus(true) on a node that is already in the
+' focus chain (the screen, while the RowList holds focus) does nothing. Its keys bubble up to here.
+sub focusHero()
+    m.focusArea = "hero"
+    m.heroPanel.effect = m.focusedFrame
+    m.heroHint.visible = true
+    focusOn(m.hero)
+end sub
+
+sub focusRails()
+    m.focusArea = "rails"
+    m.heroPanel.effect = m.restingFrame
+    m.heroHint.visible = false
+    focusOn(m.rowList)
+end sub
+
+' ---- rails ----
+
+sub loadRail(index as integer)
+    if index < 0 or index >= m.rails.Count() then return
+    rail = m.rails[index]
+    if rail.state = "loading" or rail.state = "loaded" then return
+    rail.state = "loading"
+    rail.row.title = railTitle(rail.typeName, "LOADING…")
+    Api.request(Poke.typeUrl(rail.typeName), "type", "onRail", { index: index, generation: m.railGeneration })
+end sub
+
+sub onRail(event as object)
+    context = event.getRoSGNode().context
+    if AsWhole(context?.generation) <> m.railGeneration then return
+    rail = m.rails[AsWhole(context?.index)]
+    response = event.getData()
+    if not response.ok
+        rail.state = "failed"
+        rail.row.title = railTitle(rail.typeName, "DID NOT LOAD")
+        m.lastError = response.error
+        if m.pageShown then showToast(`The ${Poke.title(rail.typeName)} rail did not load: ${response.error}`)
+        checkInitialFailure()
+        return
+    end if
+
+    items = response.data.items
+    cards = []
+    for each item in items
+        if cards.Count() = RAIL_LIMIT then exit for
+        card = CreateObject("roSGNode", "ContentNode")
+        card.id = item.id.ToStr()
+        card.title = item.title
+        card.shortDescriptionLine1 = item.number
+        card.hdPosterUrl = Poke.artworkUrl(item.id)
+        cards.Push(card)
+    end for
+    rail.row.removeChildrenIndex(rail.row.getChildCount(), 0)
+    rail.row.appendChildren(cards)
+    if cards.Count() = 0
+        rail.row.title = railTitle(rail.typeName, "NO POKÉMON")
+    else
+        rail.row.title = railTitle(rail.typeName, `${cards.Count()} OF ${items.Count()}`)
+    end if
+    rail.state = "loaded"
+    m.loadedRails += 1
+    if m.firstRailMs < 0 then m.firstRailMs = m.openedAt.TotalMilliseconds()
+    m.lastRail = response
+    showMetrics()
+    showPage()
+end sub
+
+sub showMetrics()
+    text = `${m.loadedRails} / ${m.rails.Count()} rails loaded  ·  first rail ${Ui.formatMs(m.firstRailMs)}`
+    if m.lastRail.fromCache
+        text += "  ·  last rail from cache"
+    else
+        text += `  ·  last rail ${Ui.formatMs(m.lastRail.networkMs)} + parse ${Ui.formatMs(m.lastRail.parseMs)}`
+    end if
+    m.header.metrics = text
+end sub
+
+sub onRailFocused()
+    focused = m.rowList.rowItemFocused
+    if GetInterface(focused, "ifArray") = invalid or focused.Count() < 2 then return
+    for index = focused[0] to focused[0] + RAIL_LOOKAHEAD
+        loadRail(index)
+    end for
+end sub
+
+sub onRailSelected()
+    selected = m.rowList.rowItemSelected
+    row = m.railContent.getChild(selected[0])
+    if row = invalid then return
+    card = row.getChild(selected[1])
+    if card <> invalid and card.id <> "" then openScreen("BsDetailScreen", { id: card.id.ToInt() })
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    arrow = key = "up" or key = "down" or key = "left" or key = "right"
+    if not m.pageShown then return arrow
+    if m.focusArea = "hero"
+        if key = "down"
+            focusRails()
+        else if key = "left"
+            moveHero(-1)
+        else if key = "right"
+            moveHero(1)
+        else if key = "OK"
+            activateHero()
+        else
+            return key = "up"
+        end if
+        return true
+    end if
+    ' The RowList keeps every key it can use, so only its edges arrive here.
+    if key = "up"
+        focusHero()
+        return true
+    end if
+    return arrow
+end function
