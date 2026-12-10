@@ -125,6 +125,7 @@ end sub
 
 sub confirmExit()
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.palette = Theme.dialogPalette()
     dialog.title = "Leave Pokédex Lab?"
     dialog.message = ["Your favorites and settings stay saved on this Roku."]
     dialog.buttons = ["Stay", "Exit"]

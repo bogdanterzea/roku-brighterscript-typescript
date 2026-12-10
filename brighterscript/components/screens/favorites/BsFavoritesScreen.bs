@@ -78,6 +78,7 @@ sub confirmClear()
     noun = "favorites"
     if m.count = 1 then noun = "favorite"
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.palette = Theme.dialogPalette()
     dialog.title = "Clear all favorites?"
     dialog.message = [`This removes ${m.count} ${noun} from this Roku, on the BrighterScript and TypeScript screens alike.`]
     dialog.buttons = ["Cancel", "Clear all"]

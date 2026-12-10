@@ -262,24 +262,8 @@ function buildStarterDialog() as object
     return dialog
 end function
 
-function dialogPalette() as object
-    palette = CreateObject("roSGNode", "RSGPalette")
-    palette.colors = {
-        "DialogBackgroundColor": m.colors.surface,
-        "DialogTextColor": m.colors.text,
-        "DialogItemColor": m.colors.text,
-        "DialogSecondaryTextColor": m.colors.textMuted,
-        "DialogSecondaryItemColor": m.colors.textMuted,
-        "DialogFocusColor": m.colors.pokeYellow,
-        "DialogFocusItemColor": m.colors.textOnFocus,
-        "DialogFootprintColor": "0xFFFFFF1F",
-        "DialogInputFieldColor": m.colors.surfaceRaised
-    }
-    return palette
-end function
-
 sub presentDialog(dialog as object)
-    dialog.palette = dialogPalette()
+    dialog.palette = Theme.dialogPalette()
     dialog.observeFieldScoped("wasClosed", "onDialogClosed")
     m.dialog = dialog
     paintFocus(false)

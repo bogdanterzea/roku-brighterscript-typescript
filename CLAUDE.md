@@ -69,9 +69,11 @@ them before using an SDK API you have not used in this repo.
 
 ## BrighterScript: behaviour to know
 
-- BrightScript is case-insensitive. A namespace `const FOO` and a function `foo()`, or a parameter
-  named like a sibling namespace function, collide, and bsc silently rewrites the reference (this
-  once made `Store.saveSettings` write nothing). Never reuse a name in another case.
+- BrightScript is case-insensitive, and inside a namespace bsc resolves a bare name to a sibling
+  namespace member before a local. A `const FOO` and a function `foo()`, or a parameter or local
+  variable named like a sibling function (`settings` in `Store`, `colors` in `Theme`), silently
+  become references to that function: `Store.saveSettings` once wrote nothing and
+  `Theme.dialogPalette` crashed. Never reuse a sibling's name, in any case.
 - Reserved words cannot be identifiers: `next`, `step`, `run`, `stop`, `end`, `then`, `goto`.
 - bsc 0.73 does not know Roku OS 16's `Effect` node: `' bs:disable-next-line: 1128` alone on the
   line above `CreateObject("roSGNode", "Effect")`; use `Ui.effect()` / `Ui.round()` instead.

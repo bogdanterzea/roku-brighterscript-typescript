@@ -63,6 +63,25 @@ namespace Theme
         return "0xFFFFFFFF"
     end function
 
+    ' Native dialogs draw in Roku's grey unless they are given these colours.
+    function dialogPalette() as object
+        ' Not `colors`: inside the Theme namespace bsc would resolve that name to Theme.colors().
+        paletteColors = Theme.colors()
+        palette = CreateObject("roSGNode", "RSGPalette")
+        palette.colors = {
+            "DialogBackgroundColor": paletteColors.surface,
+            "DialogTextColor": paletteColors.text,
+            "DialogItemColor": paletteColors.text,
+            "DialogSecondaryTextColor": paletteColors.textMuted,
+            "DialogSecondaryItemColor": paletteColors.textMuted,
+            "DialogFocusColor": paletteColors.pokeYellow,
+            "DialogFocusItemColor": paletteColors.textOnFocus,
+            "DialogFootprintColor": "0xFFFFFF1F",
+            "DialogInputFieldColor": paletteColors.surfaceRaised
+        }
+        return palette
+    end function
+
     function font(size as integer, bold = false as boolean) as object
         fontNode = CreateObject("roSGNode", "Font")
         if bold
