@@ -1,0 +1,117 @@
+import "pkg:/source/shared/Poke.bs"
+import "pkg:/source/shared/Store.bs"
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    m.colors = Theme.colors()
+    m.header = m.top.findNode("header")
+    m.grid = m.top.findNode("grid")
+    m.status = m.top.findNode("status")
+    m.clearButton = m.top.findNode("clearButton")
+    m.clearButton.accent = m.colors.pokeRed
+    m.caption = m.top.findNode("caption")
+    m.caption.font = Theme.font(24)
+    m.caption.color = m.colors.textMuted
+    m.grid.observeField("itemSelected", "onItemSelected")
+    m.count = 0
+end sub
+
+sub onActiveChanged(active as boolean)
+    if active then reload()
+end sub
+
+' The detail screens of both languages write the same registry key, so reading it again
+' whenever this screen comes back to the top picks up a change made on either of them.
+sub reload()
+    clock = CreateObject("roTimespan")
+    favorites = Store.favorites()
+    readMicroseconds = clock.TotalMicroseconds()
+
+    focusedIndex = m.grid.itemFocused
+    content = CreateObject("roSGNode", "ContentNode")
+    for each entry in favorites
+        id = AsWhole(entry?.id)
+        node = content.createChild("ContentNode")
+        node.id = id.ToStr()
+        node.title = Poke.title(AsText(entry?.name))
+        node.shortDescriptionLine1 = Poke.numberLabel(id)
+        node.hdPosterUrl = Poke.artworkUrl(id)
+    end for
+    m.grid.content = content
+    m.count = favorites.Count()
+
+    noun = "favorites"
+    if m.count = 1 then noun = "favorite"
+    m.header.metrics = `${m.count} ${noun}  ·  read from registry in ${Ui.formatMicroseconds(readMicroseconds)}`
+
+    hasFavorites = m.count > 0
+    m.grid.visible = hasFavorites
+    m.clearButton.visible = hasFavorites
+    m.caption.visible = hasFavorites
+    if not hasFavorites
+        m.status.state = "empty"
+        m.status.message = "No favorites yet"
+        m.status.detail = "Open a Pokémon and choose Add to favorites. Favorites saved on BrighterScript and TypeScript screens are the same list."
+        m.clearButton.focused = false
+        focusOn(m.status)
+        return
+    end if
+    m.status.state = "hidden"
+    if focusedIndex >= m.count then focusedIndex = m.count - 1
+    if focusedIndex > 0 then m.grid.jumpToItem = focusedIndex
+    setButtonFocus(m.clearButton.focused)
+end sub
+
+sub onItemSelected()
+    node = m.grid.content.getChild(m.grid.itemSelected)
+    if node <> invalid then openScreen("BsDetailScreen", { id: node.id.ToInt() })
+end sub
+
+' The button draws its own focus, but it still takes real focus: setFocus on the screen itself
+' would leave focus on the grid inside it, and the grid would act on the next OK as well.
+sub setButtonFocus(focused as boolean)
+    m.clearButton.focused = focused
+    if focused then focusOn(m.clearButton) else focusOn(m.grid)
+end sub
+
+sub confirmClear()
+    noun = "favorites"
+    if m.count = 1 then noun = "favorite"
+    dialog = CreateObject("roSGNode", "StandardMessageDialog")
+    dialog.title = "Clear all favorites?"
+    dialog.message = [`This removes ${m.count} ${noun} from this Roku, on the BrighterScript and TypeScript screens alike.`]
+    dialog.buttons = ["Cancel", "Clear all"]
+    dialog.observeFieldScoped("buttonSelected", "onClearChoice")
+    dialog.observeFieldScoped("wasClosed", "onClearDialogClosed")
+    m.top.getScene().dialog = dialog
+end sub
+
+sub onClearChoice(event as object)
+    if event.getData() = 1
+        Store.clearFavorites()
+        showToast("All favorites cleared")
+    end if
+    event.getRoSGNode().close = true
+end sub
+
+sub onClearDialogClosed()
+    reload()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or m.count = 0 then return false
+    if m.clearButton.focused
+        if key = "OK"
+            confirmClear()
+        else if key = "down"
+            setButtonFocus(false)
+        end if
+        return key = "OK" or key = "up" or key = "down" or key = "left" or key = "right"
+    end if
+    ' A key the grid leaves unused at its edge bubbles up to here.
+    if key = "up"
+        setButtonFocus(true)
+        return true
+    end if
+    return key = "down" or key = "left" or key = "right"
+end function
