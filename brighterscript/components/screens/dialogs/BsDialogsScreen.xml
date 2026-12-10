@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsDialogsScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" lang="bs" title="Dialogs" subtitle="Standard*Dialog nodes on scene.dialog  ·  StdDlg nodes built in code  ·  RSGPalette  ·  own focus-trapping widget" />
+        <Label id="menuTitle" translation="[96, 214]" text="OPEN A DIALOG" />
+        <Group id="menu" translation="[96, 262]" />
+        <Group id="resultPanel" translation="[696, 214]">
+            <Rectangle id="resultBackground" width="1128" height="790" />
+            <Label id="resultEyebrow" translation="[48, 40]" text="RESULT" />
+            <Label id="resultTitle" translation="[48, 80]" width="700" />
+            <Label id="resultOutcome" translation="[48, 150]" width="700" wrap="true" maxLines="3" />
+            <Label id="resultDetail" translation="[48, 280]" width="700" />
+            <Rectangle id="artHalo" translation="[792, 40]" width="288" height="288" />
+            <Poster id="resultArt" translation="[806, 54]" width="260" height="260" loadWidth="260" loadHeight="260" loadDisplayMode="scaleToFit" failedBitmapUri="pkg:/images/placeholder.png" />
+            <Rectangle id="aboutDivider" translation="[48, 368]" width="1032" height="2" />
+            <Label id="aboutEyebrow" translation="[48, 400]" text="ABOUT THIS DIALOG" />
+            <Label id="aboutText" translation="[48, 440]" width="1032" wrap="true" maxLines="3" />
+            <Rectangle id="historyDivider" translation="[48, 578]" width="1032" height="2" />
+            <Label id="historyEyebrow" translation="[48, 610]" text="EARLIER" />
+            <Group id="historyRows" translation="[48, 650]" />
+        </Group>
+        <PokemonCenterOverlay id="overlay" />
+    </children>
+</component>

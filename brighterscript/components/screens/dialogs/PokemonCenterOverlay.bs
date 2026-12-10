@@ -1,0 +1,58 @@
+import "pkg:/source/shared/Ui.bs"
+
+sub init()
+    colors = Theme.colors()
+    m.top.findNode("scrim").color = colors.scrim
+    background = m.top.findNode("panelBackground")
+    background.color = colors.surfaceRaised
+    Ui.round(background, 32)
+    title = m.top.findNode("titleLabel")
+    title.font = Theme.font(40, true)
+    title.color = colors.text
+    message = m.top.findNode("messageLabel")
+    message.font = Theme.font(28)
+    message.color = colors.text
+    hint = m.top.findNode("hintLabel")
+    hint.font = Theme.font(24)
+    hint.color = colors.textMuted
+    m.buttons = [m.top.findNode("healButton"), m.top.findNode("declineButton")]
+    for each button in m.buttons
+        button.accent = colors.brighterscript
+    end for
+    m.top.visible = false
+    m.selected = 0
+end sub
+
+sub show()
+    m.selected = 0
+    paint()
+    m.top.visible = true
+end sub
+
+sub paint()
+    for i = 0 to m.buttons.Count() - 1
+        m.buttons[i].focused = i = m.selected
+    end for
+end sub
+
+sub finish(choice as string)
+    m.top.visible = false
+    m.top.choice = choice
+end sub
+
+' Every key is consumed while the overlay is up, so nothing leaks to the screen or the host.
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return true
+    if key = "left" and m.selected > 0
+        m.selected -= 1
+        paint()
+    else if key = "right" and m.selected < m.buttons.Count() - 1
+        m.selected += 1
+        paint()
+    else if key = "OK"
+        if m.selected = 0 then finish("heal") else finish("decline")
+    else if key = "back"
+        finish("back")
+    end if
+    return true
+end function

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A hand-drawn modal, not a native dialog: it holds real focus while visible and reports
+     `choice` ("heal", "decline" or "back") instead of letting any key reach its host. -->
+<component name="PokemonCenterOverlay" extends="Group">
+    <interface>
+        <field id="choice" type="string" alwaysNotify="true" />
+        <function name="show" />
+    </interface>
+    <children>
+        <Rectangle id="scrim" width="1920" height="1080" />
+        <Group id="panel" translation="[460, 310]">
+            <Rectangle id="panelBackground" width="1000" height="460" />
+            <Poster uri="pkg:/images/pokeball.png" translation="[56, 56]" width="88" height="88" />
+            <Label id="titleLabel" translation="[176, 60]" width="776" text="Welcome to the Pokémon Center" />
+            <Label id="messageLabel" translation="[176, 128]" width="776" wrap="true" maxLines="3" text="Shall we heal your Pokémon? It only takes a moment." />
+            <Label id="hintLabel" translation="[176, 236]" width="776" text="Back closes this overlay without reaching the screen behind it." />
+            <LabButton id="healButton" translation="[176, 340]" buttonWidth="300" text="Heal them" />
+            <LabButton id="declineButton" translation="[500, 340]" buttonWidth="300" text="No thanks" />
+        </Group>
+    </children>
+</component>
