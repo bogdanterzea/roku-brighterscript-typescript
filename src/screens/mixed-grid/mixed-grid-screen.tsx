@@ -90,6 +90,7 @@ function MixedGrid(props: { inputs: Inputs; outputs: Outputs }) {
                 itemSpacing={[26, 24]}
                 drawFocusFeedback={false}
                 vertFocusAnimationStyle="floatingFocus"
+                itemClippingRect={[-16, -16, 1734, 848]}
                 gainFocus={isFocused() && (props.inputs.isActive ?? false)}
                 content={content}
             />

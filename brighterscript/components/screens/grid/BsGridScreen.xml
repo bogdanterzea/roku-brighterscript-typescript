@@ -2,6 +2,8 @@
 <component name="BsGridScreen" extends="LabScreen">
     <children>
         <ScreenHeader id="header" title="Pokédex" lang="bs" subtitle="MarkupGrid  ·  pages of 60 as you scroll  ·  artwork decoded at card size" />
+        <!-- MarkupGrid clips its items to its own bounds by default, which cuts the scaled focus
+             ring of the first row and column; itemClippingRect leaves room for it. -->
         <MarkupGrid
             id="grid"
             translation="[109, 214]"
@@ -11,7 +13,8 @@
             itemSize="[262, 256]"
             itemSpacing="[26, 24]"
             drawFocusFeedback="false"
-            vertFocusAnimationStyle="floatingFocus" />
+            vertFocusAnimationStyle="floatingFocus"
+            itemClippingRect="[-16, -16, 1734, 848]" />
         <StatusPanel id="status" translation="[0, 420]" />
     </children>
 </component>
