@@ -31,4 +31,11 @@ namespace Ui
         return `${Int(ms / 100) / 10.0} s`
     end function
 
+    ' A registry read or a filter pass takes well under a millisecond, which formatMs would
+    ' print as "0 ms". formatPreciseMs in src/lib/theme.ts is the TypeScript twin.
+    function formatMicroseconds(microseconds as dynamic) as string
+        if microseconds < 10000 then return `${Int(microseconds / 100) / 10.0} ms`
+        return Ui.formatMs(Int(microseconds / 1000))
+    end function
+
 end namespace

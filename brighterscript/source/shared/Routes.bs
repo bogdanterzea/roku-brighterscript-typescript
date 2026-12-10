@@ -26,14 +26,14 @@ namespace Routes
             {
                 id: "search", title: "Search", caption: "On-screen keyboard, live results",
                 bs: "BsSearchScreen", ts: "TsSearchScreen",
-                bsTech: "MiniKeyboard, Timer debounce, cached index",
+                bsTech: "DynamicMiniKeyboard, Timer debounce, cached index",
                 tsTech: "DynamicMiniKeyboard, debounced signal, memo filter"
             },
             {
                 id: "favorites", title: "Favorites", caption: "Registry, shared by both languages",
                 bs: "BsFavoritesScreen", ts: "TsFavoritesScreen",
-                bsTech: "roRegistrySection, PosterGrid, empty state",
-                tsTech: "getRegistry(), FlexGrid, empty state"
+                bsTech: "roRegistrySection, MarkupGrid, scene.dialog confirm",
+                tsTech: "getRegistry(), FlexGrid, StandardMessageDialog"
             },
             {
                 id: "dialogs", title: "Dialogs", caption: "Message, keyboard, PIN, progress, custom",

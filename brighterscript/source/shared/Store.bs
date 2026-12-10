@@ -55,6 +55,10 @@ namespace Store
         return not removed
     end function
 
+    sub clearFavorites()
+        Store.writeJson("favorites", [])
+    end sub
+
     function settings() as object
         defaults = { artwork: "official", sort: "number", autoplayHero: true, showPerf: true, types: [] }
         saved = Store.readJson("settings", {})

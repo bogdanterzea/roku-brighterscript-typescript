@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="BsSearchScreen" extends="LabScreen">
+    <children>
+        <ScreenHeader id="header" title="Search" lang="bs" subtitle="DynamicMiniKeyboard  ·  Timer debounce  ·  index cached by the Task worker" />
+        <DynamicMiniKeyboard id="keyboard" translation="[96, 214]" />
+        <Label id="tip" translation="[96, 966]" width="574" wrap="true" text="A name matches anywhere in it: chu finds Pikachu. A number matches the Pokédex: 25 or #025." />
+        <Group id="results" translation="[760, 214]">
+            <Label id="resultsLabel" />
+            <Label id="queryLabel" translation="[0, 32]" width="1064" />
+            <!-- By default a MarkupGrid clips its items to its own bounds, which cuts the scaled focus
+                 ring of the first row and column; itemClippingRect leaves room for it. -->
+            <MarkupGrid
+                id="grid"
+                translation="[0, 102]"
+                itemComponentName="PokemonCard"
+                numColumns="4"
+                numRows="3"
+                itemSize="[248, 220]"
+                itemSpacing="[24, 24]"
+                drawFocusFeedback="false"
+                vertFocusAnimationStyle="floatingFocus"
+                itemClippingRect="[-16, -16, 1096, 740]" />
+            <StatusPanel id="status" translation="[0, 300]" areaWidth="1064" />
+        </Group>
+        <Timer id="debounce" duration="0.25" />
+    </children>
+</component>
