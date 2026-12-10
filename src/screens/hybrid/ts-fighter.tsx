@@ -1,5 +1,5 @@
 import { Tween } from "@roku-sdk/components";
-import type { AnchorNodeFieldValueObject, DomNode } from "@roku-sdk/interfaces";
+import type { DomNode } from "@roku-sdk/interfaces";
 import { type AnchorNodeImplementation, defineAnchorNode, FieldType } from "@roku-sdk/rsg-ts";
 import { createEffect, createSignal, on, onCleanup } from "@roku-sdk/solid";
 
@@ -50,16 +50,18 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
     const [artOpacity, setArtOpacity] = createSignal(1);
     let lungePhase: "idle" | "out" | "back" = "idle";
     let loadGeneration = 0;
-    // The SDK writes null as invalid, which is how BsFighter clears `ready`; the output's typings
-    // leave null out.
-    const setReady = outputs.ready as (value: AnchorNodeFieldValueObject | null) => void;
+    let reported = false;
     const timers: number[] = [];
     onCleanup(() => timers.forEach(timer => clearTimeout(timer)));
 
     createEffect(
         on([() => inputs.pokemonId ?? 0, () => inputs.attempt ?? 0], ([pokemonId]) => {
             const generation = ++loadGeneration;
-            setReady(null);
+            // Back to the field's initial empty object, which carries no id, so the host reads it as
+            // not ready. BsFighter writes invalid instead; a TypeScript output cannot: writing null
+            // throws on Roku OS 16.0.4 (anchorNodeApi.onAnchorNodeNullPropChange is undefined).
+            if (reported) outputs.ready({});
+            reported = false;
             if (pokemonId <= 0) return;
             setTitle("…");
             const isCurrent = () => alive() && generation === loadGeneration;
@@ -73,7 +75,8 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
                     setHalo(haloColor(data.types[0]));
                     setMaxHp(total);
                     setHp(total);
-                    setReady({
+                    reported = true;
+                    outputs.ready({
                         id: pokemonId,
                         title: data.title,
                         hp: total,
@@ -85,7 +88,8 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
                 (error: unknown) => {
                     if (!isCurrent()) return;
                     setTitle("Did not load");
-                    setReady({ id: pokemonId, error: errorMessage(error) });
+                    reported = true;
+                    outputs.ready({ id: pokemonId, error: errorMessage(error) });
                 }
             );
         })
@@ -172,7 +176,7 @@ const TsFighter: AnchorNodeImplementation<typeof descriptor> = (inputs, outputs)
                 effect={bar}
             />
             <Text
-                text={`HP ${hp()} / ${maxHp()}`}
+                text={maxHp() > 0 ? `HP ${hp()} / ${maxHp()}` : ""}
                 size={26}
                 color={colors.textMuted}
                 translation={[0, 664]}

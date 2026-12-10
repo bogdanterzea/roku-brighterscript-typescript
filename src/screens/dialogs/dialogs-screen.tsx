@@ -109,7 +109,10 @@ function DialogsContent(props: ScreenProps) {
         setOpen(null);
     };
 
+    // Seen on Roku OS 16.0.4: after Back closes a dialog it reports opened once more while it is
+    // torn down, which would count a second dialog and time it from the original press.
     const onOpened = () => {
+        if (settled) return;
         nativeCount++;
         setMetrics(`${active.label} on screen in ${formatMs(sincePress())}  ·  native dialog #${nativeCount}`);
     };
