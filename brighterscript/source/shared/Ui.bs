@@ -50,7 +50,7 @@ namespace Ui
     end function
 
     ' A registry read or a filter pass takes well under a millisecond, which formatMs would
-    ' print as "0 ms". formatPreciseMs in src/lib/theme.ts is the TypeScript twin.
+    ' print as "0 ms". formatPreciseMs in src/lib/format.ts is the TypeScript twin.
     function formatMicroseconds(microseconds as dynamic) as string
         if microseconds < 10000 then return Ui.oneDecimal(microseconds / 1000.0) + " ms"
         return Ui.formatMs(Int(microseconds / 1000))

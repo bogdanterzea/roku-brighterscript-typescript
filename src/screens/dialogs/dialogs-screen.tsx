@@ -8,6 +8,7 @@ import {
 import { FocusBoundary, ModalBoundary, useFocusActions, useModal } from "@roku-sdk/navigation";
 import { createEffect, createSignal, For, Show } from "@roku-sdk/solid";
 
+import { dialogPalette } from "../../components/dialog-palette";
 import { PillButton } from "../../components/pill-button";
 import { ScreenHeader } from "../../components/screen-header";
 import { Text } from "../../components/text";
@@ -27,22 +28,6 @@ const PIN_PROMPT = ["Enter the four-digit PIN. (It is 1234.)"];
 const TOAST_TEXT = "Pikachu used Thunderbolt! It's super effective.";
 
 const menuRegion: object = {};
-
-const dialogPalette = () => (
-    <rsgPalette
-        colors={{
-            dialogBackgroundColor: colors.surface,
-            dialogTextColor: colors.text,
-            dialogItemColor: colors.text,
-            dialogSecondaryTextColor: colors.textMuted,
-            dialogSecondaryItemColor: colors.textMuted,
-            dialogFocusColor: colors.pokeYellow,
-            dialogFocusItemColor: colors.textOnFocus,
-            dialogFootprintColor: "0xFFFFFF1F",
-            dialogInputFieldColor: colors.surfaceRaised
-        }}
-    />
-);
 
 // Reports which menu button holds focus; it has to sit inside the menu's own boundary.
 function MenuFocusWatcher(props: { onFocus: (kind: DialogKind) => void }) {

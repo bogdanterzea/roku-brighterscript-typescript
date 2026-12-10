@@ -1,8 +1,7 @@
-import { createEffect, createSignal, onCleanup, onMount, untrack } from "@roku-sdk/solid";
+import { createEffect, createSignal, onCleanup, untrack } from "@roku-sdk/solid";
 
 import type { Host } from "../../lib/lifecycle";
 import { errorMessage, pokeApi, type Pokemon, type Species, urls } from "../../lib/poke";
-import { readSettings } from "../../lib/store";
 
 export const FEATURED = [6, 25, 150, 445, 448];
 const ROTATE_MS = 6000;
@@ -26,7 +25,7 @@ interface HeroCarouselOptions {
 }
 
 // The featured Pokémon, two layers that crossfade, and the rotation that advances them while the
-// screen is on top and the autoplayHero setting is on.
+// screen is on top.
 export function useHeroCarousel(options: HeroCarouselOptions) {
     const [slides, setSlides] = createSignal<HeroLayers>([undefined, undefined]);
     const [activeLayer, setActiveLayer] = createSignal(-1);
@@ -41,13 +40,12 @@ export function useHeroCarousel(options: HeroCarouselOptions) {
     const readyArt = ["", ""];
     let artTimer: ReturnType<typeof setTimeout> | undefined;
     let rotation: ReturnType<typeof setTimeout> | undefined;
-    let autoplay = true;
     let screenActive = false;
 
     const restartRotation = () => {
         clearTimeout(rotation);
         rotation = undefined;
-        if (autoplay && screenActive && shown()) {
+        if (screenActive && shown()) {
             rotation = setTimeout(() => void request((target() + 1) % FEATURED.length), ROTATE_MS);
         }
     };
@@ -135,15 +133,6 @@ export function useHeroCarousel(options: HeroCarouselOptions) {
     onCleanup(() => {
         clearTimeout(rotation);
         clearTimeout(artTimer);
-    });
-    onMount(() => {
-        void readSettings().then(
-            settings => {
-                autoplay = settings.autoplayHero;
-                if (options.alive()) restartRotation();
-            },
-            () => undefined
-        );
     });
 
     return {

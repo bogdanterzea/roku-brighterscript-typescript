@@ -116,7 +116,7 @@ function DetailContent(props: ScreenProps) {
         const failure = await speciesFailure;
         if (!isCurrent()) return;
         if (failure !== undefined) host.toast(`Species details did not load: ${failure}`);
-        setMetrics(`${requests} requests, Promise-driven  ·  ready in ${formatMs(elapsed())}`);
+        setMetrics(`${requests} requests  ·  ready in ${formatMs(elapsed())}`);
     };
 
     createEffect(

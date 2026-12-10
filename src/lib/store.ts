@@ -12,16 +12,12 @@ export interface Favorite {
 export interface Settings {
     artwork: string;
     sort: string;
-    autoplayHero: boolean;
-    showPerf: boolean;
     types: string[];
 }
 
 const defaultSettings: Settings = {
     artwork: "official",
     sort: "number",
-    autoplayHero: true,
-    showPerf: true,
     types: []
 };
 

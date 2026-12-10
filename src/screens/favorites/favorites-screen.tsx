@@ -3,6 +3,7 @@ import { defineFlexGrid, type FlexGridHandle } from "@roku-sdk/flex-grid";
 import { useFocusActions } from "@roku-sdk/navigation";
 import { createEffect, createMemo, createSignal, on, Show } from "@roku-sdk/solid";
 
+import { dialogPalette } from "../../components/dialog-palette";
 import { PillButton } from "../../components/pill-button";
 import { pokemonCell } from "../../components/pokemon-cell";
 import { floatingGridFocus, focusHighlightWhile, openDetailOnSelect } from "../../components/pokemon-grid";
@@ -33,6 +34,7 @@ function FavoritesContent(props: ScreenProps) {
     const [favorites, setFavorites] = createSignal<PokemonSummary[] | undefined>(undefined);
     const [readMs, setReadMs] = createSignal(0);
     const [confirming, setConfirming] = createSignal(false);
+    const palette = dialogPalette();
     let grid: FlexGridHandle<PokemonSummary> | null = null;
     let focusedIndex = 0;
     const gridPlugins = [focusHighlightWhile(() => focus.focusedId() === gridId)];
@@ -146,6 +148,7 @@ function FavoritesContent(props: ScreenProps) {
             />
             <Show when={confirming()}>
                 <StandardMessageDialog
+                    palette={palette}
                     title="Clear all favorites?"
                     message={[
                         `This removes ${countLabel(count())} from this Roku, on the BrighterScript and TypeScript screens alike.`
