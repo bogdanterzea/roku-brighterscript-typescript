@@ -81,6 +81,17 @@ namespace Poke
         return label
     end function
 
+    ' Appends one ContentNode per summary in the fields PokemonCard reads.
+    sub appendCards(content as object, items as object)
+        for each item in items
+            node = content.createChild("ContentNode")
+            node.id = item.id.ToStr()
+            node.title = item.title
+            node.shortDescriptionLine1 = item.number
+            node.hdPosterUrl = Poke.artworkUrl(item.id)
+        end for
+    end sub
+
     function shape(kind as string, json as object) as object
         if kind = "list" then return Poke.shapeList(json?.results, json?.count)
         if kind = "pokemon" then return Poke.shapePokemon(json)

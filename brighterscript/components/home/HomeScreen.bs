@@ -120,12 +120,7 @@ function addRow(title as string, caption as string, y as integer) as object
 end function
 
 function addButton(parent as object, text as string, lang as string, x as integer, width as integer) as object
-    button = parent.createChild("LabButton")
-    button.translation = [x, 8]
-    button.buttonWidth = width
-    button.accent = Theme.languageColor(lang)
-    button.text = text
-    return button
+    return Ui.button(parent, text, [x, 8], width, Theme.languageColor(lang))
 end function
 
 sub moveFocus(rowIndex as integer, column as integer)

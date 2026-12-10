@@ -63,7 +63,9 @@ namespace Store
     end sub
 
     function settings() as object
-        defaults = { artwork: "official", sort: "number", autoplayHero: true, showPerf: true, types: [] }
+        ' Every key is lowercase: FormatJson writes an unquoted literal key in lowercase, and the
+        ' TypeScript side reads the same JSON.
+        defaults = { artwork: "official", sort: "number", types: [] }
         saved = Store.readJson("settings", {})
         if GetInterface(saved, "ifAssociativeArray") <> invalid then defaults.Append(saved)
         return defaults

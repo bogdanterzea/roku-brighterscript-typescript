@@ -8,5 +8,7 @@
         <field id="closeRequested" type="boolean" alwaysNotify="true" />
         <field id="toast" type="string" alwaysNotify="true" />
         <field id="isActive" type="boolean" onChange="lab_onActiveChanged" />
+        <!-- Set by the host just before it removes the screen. -->
+        <field id="closed" type="boolean" onChange="lab_onClosed" />
     </interface>
 </component>

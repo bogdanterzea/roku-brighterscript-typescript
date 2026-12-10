@@ -16,6 +16,7 @@ sub init()
     m.reveal = m.top.findNode("reveal")
     m.statsAnim = m.top.findNode("statsAnim")
     m.status.observeField("retry", "reload")
+    Ui.round(m.halo, 280)
     styleText()
     buildActions()
     m.focusables = []
@@ -41,20 +42,12 @@ end sub
 
 sub buildActions()
     actions = m.top.findNode("actions")
-    m.favoriteButton = addAction(actions, "Add to favorites", 0, 330)
-    m.shinyButton = addAction(actions, "Shiny form", 350, 240)
-    m.previousButton = addAction(actions, "Previous", 610, 190)
-    m.nextButton = addAction(actions, "Next", 820, 170)
+    accent = m.colors.brighterscript
+    m.favoriteButton = Ui.button(actions, "Add to favorites", [0, 0], 330, accent)
+    m.shinyButton = Ui.button(actions, "Shiny form", [350, 0], 240, accent)
+    m.previousButton = Ui.button(actions, "Previous", [610, 0], 190, accent)
+    m.nextButton = Ui.button(actions, "Next", [820, 0], 170, accent)
 end sub
-
-function addAction(parent as object, text as string, x as integer, width as integer) as object
-    button = parent.createChild("LabButton")
-    button.translation = [x, 0]
-    button.buttonWidth = width
-    button.accent = m.colors.brighterscript
-    button.text = text
-    return button
-end function
 
 sub onParams()
     id = AsWhole(m.top.params?.id)
@@ -76,6 +69,8 @@ sub load(id as integer)
     m.requestCount = 2
     m.pokemon = invalid
     m.species = invalid
+    m.failed = false
+    clearSpecies()
     m.page.opacity = 0
     m.status.state = "loading"
     m.status.message = "Looking up " + Poke.numberLabel(id) + "…"
@@ -84,10 +79,20 @@ sub load(id as integer)
     m.shinyButton.text = "Shiny form"
     m.art.uri = Poke.artworkUrl(id)
     m.tickets = [
-        Api.request(Poke.pokemonUrl(id), "pokemon", "onPokemon", { id: id }),
-        Api.request(Poke.speciesUrl(id), "species", "onSpecies", { id: id })
+        request(Poke.pokemonUrl(id), "pokemon", "onPokemon", { id: id }),
+        request(Poke.speciesUrl(id), "species", "onSpecies", { id: id })
     ]
     m.header.metrics = ""
+end sub
+
+' The previous Pokémon's species text and evolution row must not show while the next one loads.
+sub clearSpecies()
+    m.top.findNode("genus").text = ""
+    m.top.findNode("flavor").text = ""
+    row = m.top.findNode("evolutionRow")
+    row.removeChildrenIndex(row.getChildCount(), 0)
+    m.evolutionCards = []
+    m.top.findNode("evolutions").visible = false
 end sub
 
 function isCurrent(event as object) as boolean
@@ -99,6 +104,7 @@ sub onPokemon(event as object)
     response = event.getData()
     settle()
     if not response.ok
+        m.failed = true
         m.status.state = "error"
         m.status.message = "Could not load " + Poke.numberLabel(m.id)
         m.status.detail = response.error
@@ -111,8 +117,7 @@ sub onPokemon(event as object)
     m.top.findNode("name").text = pokemon.title
     m.top.findNode("types").types = pokemon.types
     primary = pokemon.types[0]
-    if primary <> invalid then m.halo.color = Left(Theme.typeColor(primary), 8) + "40"
-    Ui.round(m.halo, 280)
+    if primary <> invalid then m.halo.color = Theme.haloColor(primary)
     showFacts(pokemon, m.species)
     showStats(pokemon)
     refreshFavorite()
@@ -138,10 +143,10 @@ sub onSpecies(event as object)
     m.top.findNode("genus").text = genus
     m.top.findNode("flavor").text = species.flavorText
     if m.pokemon <> invalid then showFacts(m.pokemon, species)
-    if species.evolutionChainId > 0
+    if species.evolutionChainId > 0 and not m.failed
         m.pending += 1
         m.requestCount += 1
-        m.tickets.Push(Api.request(Poke.evolutionUrl(species.evolutionChainId), "evolution", "onEvolution", { id: m.id }))
+        m.tickets.Push(request(Poke.evolutionUrl(species.evolutionChainId), "evolution", "onEvolution", { id: m.id }))
     end if
     settle()
 end sub
@@ -157,7 +162,7 @@ end sub
 sub settle()
     m.pending -= 1
     if m.pending = 0 and m.pokemon <> invalid
-        m.header.metrics = `${m.requestCount} requests in parallel  ·  ready in ${Ui.formatMs(m.clock.TotalMilliseconds())}`
+        m.header.metrics = `${m.requestCount} requests  ·  ready in ${Ui.formatMs(m.clock.TotalMilliseconds())}`
     end if
 end sub
 

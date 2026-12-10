@@ -22,15 +22,20 @@ sub init()
 
     readClock = CreateObject("roTimespan")
     m.settings = Store.settings()
-    m.header.metrics = "Read from registry in " + formatMicroseconds(readClock.TotalMicroseconds())
+    m.header.metrics = "Read from registry in " + Ui.formatMicroseconds(readClock.TotalMicroseconds())
 
     m.columns = [
         { panel: m.top.findNode("sortPanel"), title: m.top.findNode("sortTitle"), list: m.top.findNode("sortList") },
         { panel: m.top.findNode("typePanel"), title: m.top.findNode("typeTitle"), list: m.top.findNode("typeList") },
         { panel: m.top.findNode("artworkPanel"), title: m.top.findNode("artworkTitle"), list: m.top.findNode("artworkList") }
     ]
+    ' Two Effect nodes shared by the three panels, swapped as focus moves between columns.
+    m.restingPanel = Ui.effect(28)
+    m.focusedPanel = Ui.effect(28, 3, m.colors.pokeYellow)
     for each column in m.columns
         styleList(column.list)
+        column.panel.color = m.colors.surface
+        column.title.font = Theme.font(22, true)
     end for
     stylePreview()
     fillSortList()
@@ -213,26 +218,20 @@ end sub
 sub save()
     saveClock = CreateObject("roTimespan")
     Store.saveSettings(m.settings)
-    m.header.metrics = "Saved to registry in " + formatMicroseconds(saveClock.TotalMicroseconds())
+    m.header.metrics = "Saved to registry in " + Ui.formatMicroseconds(saveClock.TotalMicroseconds())
 end sub
-
-function formatMicroseconds(microseconds as dynamic) as string
-    return `${Int(microseconds / 1000)}.${Int((microseconds mod 1000) / 100)} ms`
-end function
 
 sub focusColumn(index as integer)
     m.column = index
     for i = 0 to m.columns.Count() - 1
         column = m.columns[i]
-        column.panel.color = m.colors.surface
         if i = index
-            Ui.round(column.panel, 28, 3, m.colors.pokeYellow)
+            column.panel.effect = m.focusedPanel
             column.title.color = m.colors.pokeYellow
         else
-            Ui.round(column.panel, 28)
+            column.panel.effect = m.restingPanel
             column.title.color = m.colors.textMuted
         end if
-        column.title.font = Theme.font(22, true)
     end for
     focusOn(m.columns[index].list)
 end sub

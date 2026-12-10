@@ -1,6 +1,5 @@
 import "pkg:/source/shared/Api.bs"
 import "pkg:/source/shared/Poke.bs"
-import "pkg:/source/shared/Store.bs"
 import "pkg:/source/shared/Ui.bs"
 
 const RAIL_LIMIT = 20
@@ -29,8 +28,8 @@ sub init()
     m.artTimeout = m.top.findNode("artTimeout")
 
     styleHero()
-    m.restingFrame = makeEffect(32, 0, "0x00000000")
-    m.focusedFrame = makeEffect(32, 5, m.colors.pokeYellow)
+    m.restingFrame = Ui.effect(32, 0, "0x00000000")
+    m.focusedFrame = Ui.effect(32, 5, m.colors.pokeYellow)
     m.heroPanel.effect = m.restingFrame
     m.layers = [createHeroLayer("heroLayerA"), createHeroLayer("heroLayerB")]
     buildDots()
@@ -44,7 +43,6 @@ sub init()
     m.heroTimer.observeField("fire", "onHeroTimer")
     m.artTimeout.observeField("fire", "revealStaged")
 
-    m.autoplay = Store.settings().autoplayHero = true
     m.screenActive = true
     m.focusArea = "hero"
     m.heroGeneration = 0
@@ -72,16 +70,6 @@ sub styleHero()
     m.heroHint.color = m.colors.textFaint
     m.heroStatus.message = "Finding a featured Pokémon…"
 end sub
-
-function makeEffect(radius as float, borderWidth as float, borderColor as string) as object
-    ' bs:disable-next-line: 1128
-    effect = CreateObject("roSGNode", "Effect")
-    if effect = invalid then return invalid
-    effect.borderRadius = radius
-    effect.borderWidth = borderWidth
-    effect.borderColor = borderColor
-    return effect
-end function
 
 function createHeroLayer(id as string) as object
     layer = m.top.findNode("heroLayers").createChild("Group")
@@ -219,7 +207,6 @@ sub checkInitialFailure()
     focusOn(m.status)
 end sub
 
-' ---- hero ----
 
 sub requestHero(index as integer)
     m.heroGeneration += 1
@@ -232,8 +219,8 @@ sub requestHero(index as integer)
     end if
     id = m.featured[index]
     context = { generation: m.heroGeneration }
-    Api.request(Poke.pokemonUrl(id), "pokemon", "onHeroPokemon", context)
-    Api.request(Poke.speciesUrl(id), "species", "onHeroSpecies", context)
+    request(Poke.pokemonUrl(id), "pokemon", "onHeroPokemon", context)
+    request(Poke.speciesUrl(id), "species", "onHeroSpecies", context)
 end sub
 
 function currentHeroResponse(event as object) as dynamic
@@ -259,18 +246,20 @@ sub settleHero()
     m.heroPending.remaining -= 1
     if m.heroPending.remaining > 0 then return
     if m.heroPending.pokemon = invalid
-        heroFailed(m.heroPending.error)
+        onHeroFailure(m.heroPending.error)
     else
         stageHero(m.heroPending)
     end if
 end sub
 
-sub heroFailed(message as string)
+sub onHeroFailure(message as string)
     m.lastError = message
     if m.heroShown
         paintDots(m.heroIndex)
         m.heroTarget = m.heroIndex
         showToast("The featured Pokémon did not load: " + message)
+        ' A failed manual move stopped the timer; keep the slide on screen rotating.
+        restartRotation()
         return
     end if
     m.heroFailed = true
@@ -299,7 +288,7 @@ sub stageHero(pending as object)
         layer.flavor.text = ""
     end if
     primary = pokemon.types[0]
-    if primary <> invalid then layer.halo.color = Left(Theme.typeColor(primary), 8) + "40"
+    if primary <> invalid then layer.halo.color = Theme.haloColor(primary)
     m.stagedLayer = incoming
     m.stagedIndex = pending.index
     uri = Poke.artworkUrl(pokemon.id)
@@ -344,8 +333,8 @@ end sub
 
 sub prefetchHero(index as integer)
     id = m.featured[index]
-    Api.request(Poke.pokemonUrl(id), "pokemon", "onPrefetched")
-    Api.request(Poke.speciesUrl(id), "species", "onPrefetched")
+    request(Poke.pokemonUrl(id), "pokemon", "onPrefetched")
+    request(Poke.speciesUrl(id), "species", "onPrefetched")
 end sub
 
 ' The worker caches the shaped result; nothing to do until the hero asks for it.
@@ -354,7 +343,7 @@ end sub
 
 sub restartRotation()
     m.heroTimer.control = "stop"
-    if m.autoplay and m.screenActive and m.heroShown then m.heroTimer.control = "start"
+    if m.screenActive and m.heroShown then m.heroTimer.control = "start"
 end sub
 
 sub onHeroTimer()
@@ -397,7 +386,6 @@ sub focusRails()
     focusOn(m.rowList)
 end sub
 
-' ---- rails ----
 
 sub loadRail(index as integer)
     if index < 0 or index >= m.rails.Count() then return
@@ -405,7 +393,7 @@ sub loadRail(index as integer)
     if rail.state = "loading" or rail.state = "loaded" then return
     rail.state = "loading"
     rail.row.title = railTitle(rail.typeName, "LOADING…")
-    Api.request(Poke.typeUrl(rail.typeName), "type", "onRail", { index: index, generation: m.railGeneration })
+    request(Poke.typeUrl(rail.typeName), "type", "onRail", { index: index, generation: m.railGeneration })
 end sub
 
 sub onRail(event as object)

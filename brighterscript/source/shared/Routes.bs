@@ -15,7 +15,7 @@ namespace Routes
                 id: "browse", title: "Browse rails", caption: "Hero banner and one row per type",
                 bs: "BsBrowseScreen", ts: "TsBrowseScreen",
                 bsTech: "RowList, Timer-driven hero, lazy rows",
-                tsTech: "FlexGrid rows, createResource-style loaders, Tween hero"
+                tsTech: "FlexGrid rows with the row-titles plugin, async loaders, Tween hero"
             },
             {
                 id: "detail", title: "Pokémon details", caption: "Stats, evolutions, shiny form, favorite",
@@ -38,8 +38,8 @@ namespace Routes
             {
                 id: "dialogs", title: "Dialogs", caption: "Message, keyboard, PIN, progress, custom",
                 bs: "BsDialogsScreen", ts: "TsDialogsScreen",
-                bsTech: "StandardMessage/Keyboard/PinPad/ProgressDialog, scene.dialog",
-                tsTech: "StandardDialog family, ModalBoundary overlay"
+                bsTech: "Standard dialogs on scene.dialog, a StdDlg-composed dialog, a hand-made overlay",
+                tsTech: "StandardDialog components, StdDlg intrinsics, a ModalBoundary overlay"
             },
             {
                 id: "lists", title: "Lists & settings", caption: "LabelList, CheckList, RadioButtonList",
@@ -48,28 +48,28 @@ namespace Routes
                 tsTech: "The same native lists, focused through gainFocus"
             },
             {
-                id: "player", title: "Video player", caption: "Custom controls, resume, trick play",
+                id: "player", title: "Video player", caption: "Custom overlay, seeking, resume",
                 bs: "BsPlayerScreen", ts: "TsPlayerScreen",
                 bsTech: "Video node, custom overlay, resume from registry",
-                tsTech: "Video component, VideoContentNode, signals"
+                tsTech: "video intrinsic, VideoContentNode, overlay driven by signals"
             },
             {
                 id: "motion", title: "Motion", caption: "Animations, interpolators, tweens",
                 bs: "BsMotionScreen", ts: "TsMotionScreen",
                 bsTech: "Animation + Float/Vector2D/ColorFieldInterpolator",
-                tsTech: "Tween component, reactive animation state"
+                tsTech: "Tween, animation and interpolator intrinsics, signal-driven replays"
             },
             {
                 id: "bench", title: "Benchmarks", caption: "Same workload, measured on this device",
                 bs: "BsBenchScreen", ts: "TsBenchScreen",
-                bsTech: "roTimespan, CreateObject loops, ParseJson",
-                tsTech: "performance.now(), JSX node creation, JSON.parse"
+                bsTech: "roTimespan, createChild, FormatJson + ParseJson",
+                tsTech: "performance.now(), JSX node creation, JSON.stringify + parse"
             },
             {
                 id: "about", title: "Device & app", caption: "Device info, memory, launch arguments",
                 bs: "BsAboutScreen", ts: "TsAboutScreen",
                 bsTech: "roDeviceInfo, roAppInfo, roAppMemoryMonitor",
-                tsTech: "getDeviceInfo(), getAppInfo(), useAppMemoryMonitor"
+                tsTech: "getDeviceInfo(), getAppInfo(), getAppMemoryMonitor()"
             }
         ]
     end function

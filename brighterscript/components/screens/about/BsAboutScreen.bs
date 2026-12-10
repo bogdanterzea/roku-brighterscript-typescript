@@ -102,13 +102,17 @@ sub checkApi()
     m.checkResult.text = "Asking PokeAPI…"
     m.checkClock = CreateObject("roTimespan")
     ' A fresh offset each time keeps this a real network round trip instead of a cache hit.
-    Api.request(Poke.listUrl(Rnd(900), 1), "list", "onCheck")
+    request(Poke.listUrl(Rnd(900), 1), "list", "onCheck")
 end sub
 
 sub onCheck(event as object)
     response = event.getData()
     if response.ok
-        m.checkResult.text = `PokeAPI answered in ${Ui.formatMs(response.networkMs)}  ·  parse ${Ui.formatMs(response.parseMs)}  ·  ${response.data.total} Pokémon`
+        if response.fromCache
+            m.checkResult.text = `Answered from the worker's cache  ·  ${response.data.total} Pokémon`
+        else
+            m.checkResult.text = `PokeAPI answered in ${Ui.formatMs(response.networkMs)}  ·  parse ${Ui.formatMs(response.parseMs)}  ·  ${response.data.total} Pokémon`
+        end if
         m.header.metrics = `PokeAPI round trip ${Ui.formatMs(response.networkMs)}`
     else
         m.checkResult.text = "PokeAPI unreachable: " + response.error

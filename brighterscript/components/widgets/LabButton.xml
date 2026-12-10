@@ -3,7 +3,6 @@
 <component name="LabButton" extends="Group">
     <interface>
         <field id="text" type="string" onChange="onText" />
-        <field id="caption" type="string" onChange="onText" />
         <field id="accent" type="color" value="0x9B5DE5FF" onChange="paint" />
         <field id="focused" type="boolean" onChange="onFocused" />
         <field id="enabled" type="boolean" value="true" onChange="paint" />

@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- One side of the battle arena. TsFighter (src/screens/hybrid/ts-fighter.tsx) has the same
-     fields, so the host drives both through one code path without knowing their language. -->
+     fields, so the host drives both through one code path without knowing their language.
+     `ready` is { id, title, hp, attack, defense, speed } once loaded, or { id, error } on failure. -->
 <component name="BsFighter" extends="Group">
     <interface>
-        <field id="pokemonId" type="integer" onChange="onPokemonId" />
+        <field id="pokemonId" type="integer" onChange="load" />
+        <!-- Incremented by the host to load the same Pokémon again after a failure. -->
+        <field id="attempt" type="integer" onChange="load" />
         <field id="facing" type="string" value="right" />
         <field id="attack" type="integer" alwaysNotify="true" onChange="onAttack" />
         <field id="strike" type="assocarray" onChange="onStrike" />

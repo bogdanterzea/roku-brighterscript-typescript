@@ -1,25 +1,68 @@
+import "pkg:/source/shared/Api.bs"
+
 sub init()
     m.focusTarget = invalid
+    m.isActive = false
+    m.lab_tickets = []
     m.top.observeField("focusedChild", "lab_onFocusedChild")
 end sub
 
 ' Screens move focus through here so the host can hand it back after the screen above is popped.
 sub focusOn(node as object)
     m.focusTarget = node
-    if node <> invalid then node.setFocus(true)
+    if node = invalid then return
+    ' setFocus(true) does nothing on a node already in the focus chain, so focusing the screen
+    ' itself while one of its children holds focus needs that child to let go first.
+    if node.isSameNode(m.top) then releaseChildFocus()
+    node.setFocus(true)
+end sub
+
+sub releaseChildFocus()
+    leaf = m.top.focusedChild
+    if leaf = invalid or leaf.isSameNode(m.top) then return
+    while leaf.focusedChild <> invalid and not leaf.focusedChild.isSameNode(leaf)
+        leaf = leaf.focusedChild
+    end while
+    leaf.setFocus(false)
 end sub
 
 sub lab_onFocusedChild()
     if m.focusTarget <> invalid and m.top.hasFocus() then m.focusTarget.setFocus(true)
 end sub
 
+' Api.request for screens: the tickets are remembered, and dropped when the host closes the
+' screen, so no response lands on a screen that is no longer shown.
+function request(url as string, shape as string, callback as string, context = invalid as dynamic) as object
+    pending = []
+    for each ticket in m.lab_tickets
+        if ticket.response = invalid then pending.Push(ticket)
+    end for
+    ticket = Api.request(url, shape, callback, context)
+    pending.Push(ticket)
+    m.lab_tickets = pending
+    return ticket
+end function
+
 sub lab_onActiveChanged()
+    m.isActive = m.top.isActive
     onActiveChanged(m.top.isActive)
 end sub
 
 ' Override in a screen to pause timers, playback or polling while another screen covers it.
+' bs:disable-next-line: LINT1006
 sub onActiveChanged(active as boolean)
-    m.isActive = active
+end sub
+
+sub lab_onClosed()
+    for each ticket in m.lab_tickets
+        Api.cancel(ticket)
+    end for
+    m.lab_tickets = []
+    onClosed()
+end sub
+
+' Override in a screen to stop anything that must not outlive it, such as playback.
+sub onClosed()
 end sub
 
 sub openScreen(component as string, params = {} as object)

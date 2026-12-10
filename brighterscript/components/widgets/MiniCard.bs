@@ -19,13 +19,7 @@ sub layout()
     m.background.width = size
     m.background.height = size
     m.restingEffect = Ui.round(m.background, 22).effect
-    ' bs:disable-next-line: 1128
-    m.focusedEffect = CreateObject("roSGNode", "Effect")
-    if m.focusedEffect <> invalid
-        m.focusedEffect.borderRadius = 22
-        m.focusedEffect.borderWidth = 4
-        m.focusedEffect.borderColor = m.colors.pokeYellow
-    end if
+    m.focusedEffect = Ui.effect(22, 4, m.colors.pokeYellow)
     artSize = size - 24
     m.art.width = artSize
     m.art.height = artSize

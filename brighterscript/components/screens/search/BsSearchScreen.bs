@@ -36,7 +36,7 @@ sub loadIndex()
     m.status.detail = ""
     m.grid.visible = false
     m.indexClock = CreateObject("roTimespan")
-    Api.request(Poke.indexUrl(), "list", "onIndex")
+    request(Poke.indexUrl(), "list", "onIndex")
 end sub
 
 sub onIndex(event as object)
@@ -122,16 +122,13 @@ end function
 
 sub showResults(matches as object)
     content = CreateObject("roSGNode", "ContentNode")
-    shown = matches.Count()
-    if shown > RESULT_LIMIT then shown = RESULT_LIMIT
-    for i = 0 to shown - 1
-        item = matches[i]
-        node = content.createChild("ContentNode")
-        node.id = item.id.ToStr()
-        node.title = item.title
-        node.shortDescriptionLine1 = item.number
-        node.hdPosterUrl = Poke.artworkUrl(item.id)
+    shownMatches = []
+    for each match in matches
+        if shownMatches.Count() = RESULT_LIMIT then exit for
+        shownMatches.Push(match)
     end for
+    shown = shownMatches.Count()
+    Poke.appendCards(content, shownMatches)
     m.grid.content = content
     m.grid.visible = shown > 0
     m.status.state = "hidden"

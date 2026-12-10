@@ -8,8 +8,8 @@
         <field id="height" type="float" onChange="layout" />
         <field id="focusPercent" type="float" onChange="onFocus" />
         <field id="gridHasFocus" type="boolean" onChange="onFocus" />
-        <field id="rowHasFocus" type="boolean" onChange="onFocus" />
-        <field id="rowListHasFocus" type="boolean" onChange="onFocus" />
+        <!-- For wrappers such as BrowseRailCard, which work out list focus themselves. -->
+        <field id="listHasFocus" type="boolean" onChange="onFocus" />
     </interface>
     <children>
         <Group id="body">

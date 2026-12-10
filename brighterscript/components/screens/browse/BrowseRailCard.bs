@@ -15,5 +15,5 @@ sub forward()
     m.card.focusPercent = m.top.focusPercent
     ' Every row keeps a focusPercent of 1 on the card it last focused, so only the row that holds
     ' focus may draw its ring.
-    m.card.rowListHasFocus = m.top.rowListHasFocus and m.top.rowHasFocus
+    m.card.listHasFocus = m.top.rowListHasFocus and m.top.rowHasFocus
 end sub

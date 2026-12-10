@@ -15,7 +15,7 @@ sub init()
     m.stack = []
 
     worker = CreateObject("roSGNode", "PokeApiWorker")
-    m.global.addFields({ api: worker, launchArgs: {} })
+    m.global.addFields({ api: worker, launchArgs: {}, benchRequestedIds: {} })
     worker.control = "run"
 
     push("HomeScreen", {})
@@ -59,17 +59,31 @@ sub pop()
         confirmExit()
         return
     end if
-    screen = m.stack.Pop()
+    retire(m.stack.Pop())
+    reveal(currentScreen())
+end sub
+
+sub popToHome()
+    if m.stack.Count() <= 1 then return
+    while m.stack.Count() > 1
+        retire(m.stack.Pop())
+    end while
+    reveal(currentScreen())
+end sub
+
+sub retire(screen as object)
     setActive(screen, false)
+    if screen.hasField("closed") then screen.closed = true
     screen.unobserveFieldScoped("navigate")
     screen.unobserveFieldScoped("closeRequested")
     if screen.hasField("toast") then screen.unobserveFieldScoped("toast")
     m.screens.removeChild(screen)
+end sub
 
-    top = currentScreen()
-    top.visible = true
-    setActive(top, true)
-    top.setFocus(true)
+sub reveal(screen as object)
+    screen.visible = true
+    setActive(screen, true)
+    screen.setFocus(true)
     m.focusGuard.control = "start"
 end sub
 
@@ -80,12 +94,6 @@ sub onFocusGuard()
     top = currentScreen()
     if top = invalid or m.top.dialog <> invalid then return
     if not top.isInFocusChain() then top.setFocus(true)
-end sub
-
-sub popToHome()
-    while m.stack.Count() > 1
-        pop()
-    end while
 end sub
 
 function currentScreen() as object
@@ -111,7 +119,8 @@ sub onScreenClose(event as object)
 end sub
 
 sub onScreenToast(event as object)
-    m.toast.message = event.getData()
+    ' A covered screen's late failure would otherwise pop up over the screen in front.
+    if event.getRoSGNode().isSameNode(currentScreen()) then m.toast.message = event.getData()
 end sub
 
 sub confirmExit()
@@ -200,5 +209,5 @@ sub openDeepLink(args as dynamic)
     component = "BsDetailScreen"
     if AsText(args.lang) = "ts" then component = "TsDetailScreen"
     popToHome()
-    push(component, { id: id, source: "deeplink" })
+    push(component, { id: id })
 end sub

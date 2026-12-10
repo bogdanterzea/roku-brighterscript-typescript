@@ -23,8 +23,8 @@ sub layout()
     if width <= 0 or height <= 0 then return
     m.background.width = width
     m.background.height = height
-    m.restingEffect = makeEffect(24, 0, "0x00000000")
-    m.focusedEffect = makeEffect(24, 5, m.colors.pokeYellow)
+    m.restingEffect = Ui.effect(24, 0, "0x00000000")
+    m.focusedEffect = Ui.effect(24, 5, m.colors.pokeYellow)
     m.background.effect = m.restingEffect
 
     artSize = height - 96
@@ -46,16 +46,6 @@ sub layout()
     m.body.scaleRotateCenter = [width / 2, height / 2]
 end sub
 
-function makeEffect(radius as float, borderWidth as float, borderColor as string) as object
-    ' bs:disable-next-line: 1128
-    effect = CreateObject("roSGNode", "Effect")
-    if effect = invalid then return invalid
-    effect.borderRadius = radius
-    effect.borderWidth = borderWidth
-    effect.borderColor = borderColor
-    return effect
-end function
-
 sub onContent()
     content = m.top.itemContent
     if content = invalid then return
@@ -65,7 +55,7 @@ sub onContent()
 end sub
 
 sub onFocus()
-    listFocused = m.top.gridHasFocus or m.top.rowListHasFocus
+    listFocused = m.top.gridHasFocus or m.top.listHasFocus
     percent = m.top.focusPercent
     if not listFocused then percent = 0
     scale = 1 + 0.06 * percent

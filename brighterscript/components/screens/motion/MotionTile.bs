@@ -11,13 +11,7 @@ sub init()
     m.captionLabel.color = m.colors.textMuted
     Ui.round(m.top.findNode("stage"), 18)
     m.restingEffect = Ui.round(m.background, 24).effect
-    ' bs:disable-next-line: 1128
-    m.focusedEffect = CreateObject("roSGNode", "Effect")
-    if m.focusedEffect <> invalid
-        m.focusedEffect.borderRadius = 24
-        m.focusedEffect.borderWidth = 4
-        m.focusedEffect.borderColor = m.colors.pokeYellow
-    end if
+    m.focusedEffect = Ui.effect(24, 4, m.colors.pokeYellow)
     paint()
 end sub
 

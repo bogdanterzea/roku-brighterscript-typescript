@@ -105,12 +105,7 @@ sub buildMenu()
     m.buttons = []
     y = 0
     for each kind in m.kinds
-        button = menu.createChild("LabButton")
-        button.translation = [0, y]
-        button.buttonWidth = 520
-        button.accent = m.colors.brighterscript
-        button.text = kind.label
-        m.buttons.Push(button)
+        m.buttons.Push(Ui.button(menu, kind.label, [0, y], 520, m.colors.brighterscript))
         y += 84
     end for
 end sub
@@ -407,7 +402,7 @@ sub startProgress()
     first = Rnd(Poke.maxId() - PROGRESS_COUNT + 1)
     m.progress = { run: m.progressRun, first: first, pending: PROGRESS_COUNT, caught: [], failed: 0, tickets: [], clock: CreateObject("roTimespan") }
     for id = first to first + PROGRESS_COUNT - 1
-        m.progress.tickets.Push(Api.request(Poke.pokemonUrl(id), "pokemon", "onProgressPokemon", { run: m.progressRun }))
+        m.progress.tickets.Push(request(Poke.pokemonUrl(id), "pokemon", "onProgressPokemon", { run: m.progressRun }))
     end for
 end sub
 
@@ -438,7 +433,7 @@ sub onProgressPokemon(event as object)
         if lowestId = 0 or id < lowestId then lowestId = id
     end for
     m.progress = invalid
-    m.header.metrics = `${PROGRESS_COUNT} requests in parallel  ·  done in ${elapsed}`
+    m.header.metrics = `${PROGRESS_COUNT} requests, the worker runs 6 at once  ·  done in ${elapsed}`
     settle(outcome, "closed itself when the last request finished", lowestId)
     closeDialog()
 end sub

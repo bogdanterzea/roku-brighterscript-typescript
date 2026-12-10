@@ -40,12 +40,7 @@ sub init()
 end sub
 
 function addButton(parent as object, text as string, x as integer, width as integer) as object
-    button = parent.createChild("LabButton")
-    button.translation = [x, 0]
-    button.buttonWidth = width
-    button.accent = m.colors.hybrid
-    button.text = text
-    return button
+    return Ui.button(parent, text, [x, 0], width, m.colors.hybrid)
 end function
 
 sub newMatch(leftId as integer, rightId as integer)
@@ -55,18 +50,29 @@ sub newMatch(leftId as integer, rightId as integer)
     m.turn = 0
     m.attackCount = 0
     m.strikeCount = 0
-    m.readyCount = 0
+    m.fightersReady = false
+    m.loadFailed = false
+    m.ids = [leftId, rightId]
     m.log.text = "The fighters are getting ready…"
     m.left.pokemonId = leftId
     m.right.pokemonId = rightId
 end sub
 
-sub onReady(event as object)
-    if event.getData() = invalid then return
-    m.readyCount += 1
-    if m.readyCount < 2 then return
+' Both fighters have to report ready for the Pokémon of this match; a stale `ready` from an
+' earlier match, or a failure on either side, does not start the fight.
+sub onReady()
     left = m.left.ready
     right = m.right.ready
+    if left = invalid or right = invalid then return
+    if left.error <> invalid or right.error <> invalid
+        m.loadFailed = true
+        failed = left
+        if left.error = invalid then failed = right
+        m.log.text = `A fighter did not load: ${failed.error}  ·  OK tries again`
+        return
+    end if
+    if left.id <> m.ids[0] or right.id <> m.ids[1] then return
+    m.fightersReady = true
     ' The faster Pokémon moves first, as in the games.
     m.turn = 0
     if right.speed > left.speed then m.turn = 1
@@ -75,10 +81,22 @@ sub onReady(event as object)
 end sub
 
 sub nextTurn()
-    if m.finished or m.busy or m.readyCount < 2 then return
+    if m.loadFailed
+        retryLoad()
+        return
+    end if
+    if m.finished or m.busy or not m.fightersReady then return
     m.busy = true
     m.attackCount += 1
     attacker().attack = m.attackCount
+end sub
+
+sub retryLoad()
+    m.loadFailed = false
+    m.log.text = "The fighters are getting ready…"
+    for each fighter in [m.left, m.right]
+        if fighter.ready?.error <> invalid and fighter.hasField("attempt") then fighter.attempt = fighter.attempt + 1
+    end for
 end sub
 
 function attacker() as object

@@ -51,6 +51,11 @@ namespace Theme
         return color
     end function
 
+    ' The translucent circle behind a Pokémon's artwork, tinted by its first type.
+    function haloColor(typeName as string) as string
+        return Left(Theme.typeColor(typeName), 8) + "40"
+    end function
+
     ' Text that sits on a type colour: the light types need dark text to stay readable.
     function typeTextColor(typeName as string) as string
         light = { electric: true, ice: true, ground: true, steel: true, normal: true, bug: true, rock: true }

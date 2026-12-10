@@ -62,28 +62,35 @@ sub accept(ticket as object)
     if cached <> invalid
         m.counters.cacheHits++
         touch(key)
-        ticket.response = { ok: true, status: 200, data: cached, networkMs: 0, parseMs: 0, chars: 0, fromCache: true }
+        respond([ticket], { ok: true, status: 200, data: cached, networkMs: 0, parseMs: 0, chars: 0, fromCache: true })
         return
     end if
+    ' Join a transfer already running, or one still waiting in the queue, for the same URL.
     for each jobId in m.jobs
-        job = m.jobs[jobId]
-        if job.key = key
-            m.counters.joined++
-            job.tickets.Push(ticket)
-            return
-        end if
+        if joinTo(m.jobs[jobId], key, ticket) then return
     end for
+    for each pending in m.queue
+        if joinTo(pending, key, ticket) then return
+    end for
+    pending = { tickets: [ticket], url: request.url, shape: request.shape, key: key }
     if m.jobs.Count() >= MAX_PARALLEL
-        m.queue.Push({ ticket: ticket, url: request.url, shape: request.shape, key: key })
+        m.queue.Push(pending)
         return
     end if
-    start({ ticket: ticket, url: request.url, shape: request.shape, key: key })
+    start(pending)
 end sub
+
+function joinTo(entry as object, key as string, ticket as object) as boolean
+    if entry.key <> key then return false
+    m.counters.joined++
+    entry.tickets.Push(ticket)
+    return true
+end function
 
 sub start(pending as object)
     if m.failuresLeft > 0
         m.failuresLeft--
-        respond([pending.ticket], { ok: false, status: 0, error: "Simulated network failure (failRequests)", fromCache: false })
+        respond(pending.tickets, { ok: false, status: 0, error: "Simulated network failure (failRequests)", fromCache: false })
         return
     end if
     transfer = CreateObject("roUrlTransfer")
@@ -95,12 +102,12 @@ sub start(pending as object)
     transfer.SetMessagePort(m.port)
     clock = CreateObject("roTimespan")
     if not transfer.AsyncGetToString()
-        respond([pending.ticket], { ok: false, status: 0, error: "Could not start the request" })
+        respond(pending.tickets, { ok: false, status: 0, error: "Could not start the request" })
         return
     end if
     m.counters.network++
     m.jobs[transfer.GetIdentity().ToStr()] = {
-        transfer: transfer, tickets: [pending.ticket], key: pending.key, shape: pending.shape, clock: clock
+        transfer: transfer, tickets: pending.tickets, key: pending.key, shape: pending.shape, clock: clock
     }
 end sub
 
@@ -167,6 +174,11 @@ sub respond(tickets as object, response as object)
 end sub
 
 sub remember(key as string, value as object)
+    if m.cache.DoesExist(key)
+        m.cache[key] = value
+        touch(key)
+        return
+    end if
     if m.cache.Count() >= CACHE_LIMIT and m.cacheOrder.Count() > 0
         m.cache.Delete(m.cacheOrder.Shift())
     end if

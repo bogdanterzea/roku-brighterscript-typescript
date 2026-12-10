@@ -2,7 +2,7 @@
 <component name="TypeChips" extends="Group">
     <interface>
         <field id="types" type="array" onChange="build" />
-        <field id="chipHeight" type="float" value="44" />
-        <field id="fontSize" type="integer" value="22" />
+        <field id="chipHeight" type="float" value="44" onChange="build" />
+        <field id="fontSize" type="integer" value="22" onChange="build" />
     </interface>
 </component>

@@ -29,16 +29,25 @@ sub init()
     m.currentHp = 0
 end sub
 
-sub onPokemonId()
+sub load()
+    id = m.top.pokemonId
     m.top.ready = invalid
-    m.art.uri = Poke.artworkUrl(m.top.pokemonId)
+    if id <= 0 then return
+    m.art.uri = Poke.artworkUrl(id)
     m.nameLabel.text = "…"
-    Api.request(Poke.pokemonUrl(m.top.pokemonId), "pokemon", "onPokemon")
+    Api.request(Poke.pokemonUrl(id), "pokemon", "onPokemon", { id: id })
 end sub
 
 sub onPokemon(event as object)
+    id = AsWhole(event.getRoSGNode().context?.id)
+    ' A New match pressed twice can leave an older response still on its way.
+    if id <> m.top.pokemonId then return
     response = event.getData()
-    if not response.ok then return
+    if not response.ok
+        m.nameLabel.text = "Did not load"
+        m.top.ready = { id: id, error: response.error }
+        return
+    end if
     pokemon = response.data
     stats = {}
     for each stat in pokemon.stats
@@ -49,11 +58,11 @@ sub onPokemon(event as object)
     m.currentHp = m.maxHp
     m.nameLabel.text = pokemon.title
     primary = pokemon.types[0]
-    if primary <> invalid then m.halo.color = Left(Theme.typeColor(primary), 8) + "40"
+    if primary <> invalid then m.halo.color = Theme.haloColor(primary)
     m.hpFill.width = BAR_WIDTH
     m.hpFill.color = m.colors.success
     showHp()
-    m.top.ready = { title: pokemon.title, hp: m.maxHp, attack: stats.attack, defense: stats.defense, speed: stats.speed }
+    m.top.ready = { id: id, title: pokemon.title, hp: m.maxHp, attack: stats.attack, defense: stats.defense, speed: stats.speed }
 end sub
 
 sub onAttack()

@@ -249,7 +249,7 @@ sub showMetrics()
     parts = []
     if m.firstFrameMs >= 0 then parts.Push("first frame in " + Ui.formatMs(m.firstFrameMs))
     if m.resolution <> "" then parts.Push(m.resolution)
-    if m.bitrate > 0 then parts.Push(`${m.bitrate \ 1000000}.${(m.bitrate \ 100000) mod 10} Mbps`)
+    if m.bitrate > 0 then parts.Push(Ui.oneDecimal(m.bitrate / 1000000.0) + " Mbps")
     m.header.metrics = parts.Join("  ·  ")
 end sub
 
@@ -360,6 +360,10 @@ sub onActiveChanged(active as boolean)
     state = m.video.state
     if state = "playing" or state = "buffering" then m.video.control = "pause"
     savePosition()
+end sub
+
+sub onClosed()
+    leave()
 end sub
 
 ' Saved before stopping: a stopped Video reports position 0.

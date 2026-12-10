@@ -38,7 +38,7 @@ sub loadNextPage()
     end if
     limit = PAGE_SIZE
     if m.loaded + limit > m.total then limit = m.total - m.loaded
-    Api.request(Poke.listUrl(m.loaded, limit), "list", "onPage")
+    request(Poke.listUrl(m.loaded, limit), "list", "onPage")
 end sub
 
 sub onPage(event as object)
@@ -56,13 +56,7 @@ sub onPage(event as object)
         return
     end if
 
-    for each item in response.data.items
-        node = m.content.createChild("ContentNode")
-        node.id = item.id.ToStr()
-        node.title = item.title
-        node.shortDescriptionLine1 = item.number
-        node.hdPosterUrl = Poke.artworkUrl(item.id)
-    end for
+    Poke.appendCards(m.content, response.data.items)
     m.loaded = m.content.getChildCount()
 
     if m.firstPaintMs < 0
@@ -78,7 +72,9 @@ sub showMetrics()
     response = m.lastResponse
     position = m.grid.itemFocused + 1
     if position < 1 then position = 1
-    m.header.metrics = `${position} / ${m.total}  ·  ${m.loaded} loaded  ·  first paint ${Ui.formatMs(m.firstPaintMs)}  ·  last page ${Ui.formatMs(response.networkMs)} + parse ${Ui.formatMs(response.parseMs)}`
+    lastPage = "last page from cache"
+    if not response.fromCache then lastPage = `last page ${Ui.formatMs(response.networkMs)} + parse ${Ui.formatMs(response.parseMs)}`
+    m.header.metrics = `${position} / ${m.total}  ·  ${m.loaded} loaded  ·  first paint ${Ui.formatMs(m.firstPaintMs)}  ·  ${lastPage}`
 end sub
 
 sub onItemFocused()

@@ -68,12 +68,7 @@ sub buildButtons()
 end sub
 
 function addButton(parent as object, text as string, y as integer) as object
-    button = parent.createChild("LabButton")
-    button.translation = [0, y]
-    button.buttonWidth = 400
-    button.accent = m.colors.brighterscript
-    button.text = text
-    return button
+    return Ui.button(parent, text, [0, y], 400, m.colors.brighterscript)
 end function
 
 sub buildTable()
@@ -353,14 +348,14 @@ sub startNetwork()
     m.networkCached = 0
     m.networkFailed = 0
     for each id in freshIds(NETWORK_REQUESTS)
-        Api.request(Poke.pokemonUrl(id), "pokemon", "onBenchResponse")
+        request(Poke.pokemonUrl(id), "pokemon", "onBenchResponse")
     end for
 end sub
 
-' Ids nobody has requested since the app started, so neither the worker's cache nor a
-' request already in flight can answer for the network.
+' Ids from #300 up that this benchmark has not asked for before. Other screens seldom load
+' those, so the worker's cache rarely answers instead of the network; PokeAPI's CDN refuses a
+' cache-busting query string (HTTP 403), so random ids are the only way to stay uncached.
 function freshIds(count as integer) as object
-    if not m.global.hasField("benchRequestedIds") then m.global.addFields({ benchRequestedIds: {} })
     requested = m.global.benchRequestedIds
     if requested.Count() > 600 then requested = {}
     ids = []

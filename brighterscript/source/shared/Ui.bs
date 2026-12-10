@@ -2,19 +2,31 @@ import "pkg:/source/shared/Theme.bs"
 
 namespace Ui
 
-    ' Rounded corners and borders come from the Effect node (Roku OS 16, OpenGL devices).
-    ' Elsewhere the node simply keeps square corners.
-    function round(node as object, radius as float, borderWidth = 0 as float, borderColor = "0x00000000" as string) as object
+    ' Rounded corners and borders come from the Effect node (Roku OS 16, OpenGL devices); below
+    ' OS 16 there is no Effect node and this returns invalid, so the node keeps square corners.
+    ' One Effect can back several nodes, so keep it to swap between states instead of rebuilding.
+    function effect(radius as float, borderWidth = 0 as float, borderColor = "0x00000000" as string) as dynamic
         ' bsc does not know the Roku OS 16 Effect node yet.
         ' bs:disable-next-line: 1128
-        effect = CreateObject("roSGNode", "Effect")
-        if effect = invalid then return node
-        effect.borderRadius = radius
-        if borderWidth > 0
-            effect.borderWidth = borderWidth
-            effect.borderColor = borderColor
-        end if
-        node.effect = effect
+        node = CreateObject("roSGNode", "Effect")
+        if node = invalid then return invalid
+        node.borderRadius = radius
+        node.borderWidth = borderWidth
+        node.borderColor = borderColor
+        return node
+    end function
+
+    function round(node as object, radius as float, borderWidth = 0 as float, borderColor = "0x00000000" as string) as object
+        node.effect = Ui.effect(radius, borderWidth, borderColor)
+        return node
+    end function
+
+    function button(parent as object, text as string, translation as object, width as integer, accent as string) as object
+        node = parent.createChild("LabButton")
+        node.translation = translation
+        node.buttonWidth = width
+        node.accent = accent
+        node.text = text
         return node
     end function
 
